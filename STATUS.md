@@ -1,12 +1,12 @@
 # 上游校验状态
 
-最近一次运行：2026-11-28 08:34 UTC
+最近一次运行：2026-11-29 08:07 UTC
 
 ```
-上游规则源校验 · 2026-11-28 16:34 (UTC+8)
+上游规则源校验 · 2026-11-29 16:07 (UTC+8)
 
 状态           条数         字节  名称
-OK      102,599  2,058,574  anti-AD 主列表
+OK      100,540  2,030,967  anti-AD 主列表
 OK      290,392  5,906,886  blackmatrix7 Advertising（域名集）
 OK          781     26,853  blackmatrix7 Advertising（关键词 + IP + 正则）
 OK       37,692    595,771  blackmatrix7 AdvertisingLite（域名集）
