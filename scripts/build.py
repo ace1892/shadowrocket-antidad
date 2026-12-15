@@ -59,23 +59,23 @@ PROFILES = [
     {
         "file": "antidad-full.module",
         "name": "反广告 · 整合版",
-        "desc": "blackmatrix7 域名集 + 关键词/IP + anti-AD 双源合并 · 纯域名/IP 层 · "
-                "0 解密、不需要 MITM · 已剔除上游 URL-REGEX",
-        "sources": ["antiad", "bm-domain", "bm-keyword-ip", "zhihu-domain"],
+        "desc": "217heidai + Cats-Team 广告域名集 + 关键词/通配符 + anti-AD · 纯域名层 · "
+                "0 解密、不需要 MITM · 已剔除上游 URL-REGEX 与 DOMAIN-SUFFIX 重叠",
+        "sources": ["antiad", "ad-domain", "ad-cats-domain", "ad-keyword", "zhihu-domain"],
     },
     {
         "file": "antidad-lite.module",
         "name": "反广告 · 轻量版",
-        "desc": "仅 blackmatrix7 AdvertisingLite 系列 · 约 0.6 MB · 误杀更少 · "
-                "0 解密 · 已剔除上游 URL-REGEX",
-        "sources": ["bm-lite-domain", "bm-lite"],
+        "desc": "217heidai AdBlock Lite（仅国内域名，6,185 条）· 约 0.13 MB · 误杀更少 · "
+                "0 解密、不需要 MITM",
+        "sources": ["ad-lite-domain"],
     },
     {
         "file": "antidad-strict.module",
         "name": "反广告 · 严格版",
         "desc": "整合版 + LOWERTOP AntiAD（额外拦遥测/推送域，会误杀，先读 README）· "
                 "0 解密 · 已剔除上游 URL-REGEX",
-        "sources": ["antiad", "bm-domain", "bm-keyword-ip", "zhihu-domain", "lt-antiad"],
+        "sources": ["antiad", "ad-domain", "ad-cats-domain", "ad-keyword", "zhihu-domain", "lt-antiad"],
     },
     {
         # ★ 主力档：把「所有 URL 级去广告」整合进一个模块。
@@ -141,19 +141,16 @@ POLICIES = ("DIRECT", "REJECT", "REJECT-DROP", "PROXY")
 # ------------------------------------------------------------
 # 规则集「过滤后内联」——保住「域名级模块只管域名」
 #
-# 背景：blackmatrix7 的 Advertising.list 是三种类型混装的
-#   DOMAIN-KEYWORD + IP-CIDR + URL-REGEX
-# 其中 URL-REGEX 属于 URL 层，**只有开了 HTTPS 解密才生效**。
-# 域名级模块引用它，就等于把 14 条 URL 层规则塞进了「零解密」模块 ——
-# 层级不纯，且一旦别人装了 bm7 的 Advertising_MITM.conf，它们会被**意外激活**。
+# 背景（2026-12-15 换源后仍适用）：上游可能是「混合类型」规则集 ——
+#   旧版 bm7 Advertising.list 是 DOMAIN-KEYWORD + IP-CIDR + URL-REGEX 混装，
+#   现在 Cats-Team adrules-surge.conf 是 DOMAIN-KEYWORD + DOMAIN-WILDCARD + DOMAIN-SUFFIX 混装，
+#   且随时可能再出现 URL-REGEX（属 URL 层，只有开了 HTTPS 解密才生效，留在域名级模块 = 层级不纯）。
 #
-# 上游文件每 2 天更新一次，所以：
-#   · 不能改成「只引用关键词/IP 的子文件」——上游没有这种文件
-#   · 不能把这 14 条 URL-REGEX 搬到 URL 级模块去「干活」——它们的目标 host
-#     本项目从不解密，搬过去也是死代码
-# 唯一干净的做法：构建时拉上游 → 剔除 URL-REGEX → 其余内联进模块 [Rule]。
-# 域名主体仍走 DOMAIN-SET 远程引用，**始终跟随上游**；只有这 700 多行是构建快照，
-# 由 build.yml 的每日定时刷新。
+# 做法：构建时拉上游 → 剔除 drop_types 指定的类型 → 其余内联进模块 [Rule]。
+#   · 现在 ad-keyword 用 inline_filtered 丢掉 DOMAIN-SUFFIX（域名主体由 ad-domain 的
+#     217heidai DOMAIN-SET 提供，这里只保留关键词 + 通配符，避免与域名集重复）
+#   · ad-lite-domain 不需要 inline_filtered（纯 DOMAIN-SET）
+# 域名主体仍走 DOMAIN-SET 远程引用，**始终跟随上游**；内联行是构建快照，由 build.yml 每日刷新。
 # ------------------------------------------------------------
 DEFAULT_DROP_TYPES = ("URL-REGEX",)
 
@@ -426,10 +423,9 @@ def render(profile, sources, whitelist_rules, measured_at):
     else:
         out += [
             "# · 纯域名/关键词/IP 层，不含 URL 重写 / 脚本 → 不需要开 MITM、不用装证书。",
-            "# · 上游 blackmatrix7 Advertising.list 里的 URL-REGEX 已**在构建时剔除**：",
-            "#   那 14 条属 URL 层，只有开了 HTTPS 解密才生效；留在本模块会让「零解密」的",
-            "#   域名级模块凭空带上 URL 层规则，也可能被别的模块意外激活。",
-            "#   域名主体仍走 DOMAIN-SET 远程引用，始终跟随上游。",
+            "# · 上游可能是「混合类型」规则集：URL-REGEX 属 URL 层，已在构建时剔除；",
+            "#   本模块只保留域名级规则（DOMAIN* / IP-CIDR），不需要 MITM。",
+            "#   域名主体走 DOMAIN-SET 远程引用，始终跟随上游。",
         ]
     out += [
         "# · 规则集走 jsDelivr：raw.githubusercontent.com 在本机实测间歇性不通。",

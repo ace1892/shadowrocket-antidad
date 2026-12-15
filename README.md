@@ -2,7 +2,9 @@
 
 小火箭（Shadowrocket）反广告模块 · 自持整合版
 
-把三个上游规则源整合成**一个模块、一个链接、一份白名单**，托管在自己的仓库里，链接不依赖第三方模块仓库是否改名、停更或归档。
+把多个上游规则源整合成**一个模块、一个链接、一份白名单**，托管在自己的仓库里，链接不依赖第三方模块仓库是否改名、停更或归档。
+
+> 🔁 **2026-12-15 已换源**：blackmatrix7 归档停更后，广告域名集换成 **217heidai/adblockfilters**（每 8 小时更新）+ **Cats-Team/AdRules**（每日更新）双源，关键词/通配符来自 Cats-Team；anti-AD 保留。详见 §二 / §十一。
 
 另附一个 **URL 级整合档**（需要开 HTTPS 解密，不打算开就别装）：
 
@@ -11,7 +13,7 @@
 **日常只需要两个模块，而且两者不重叠**：
 
 ```
-antidad-full.module      域名级 · 29.6 万条域名 + 767 条关键词/IP · 0 解密
+antidad-full.module      域名级 · 约 33 万条域名 + 436 条关键词/通配符 · 0 解密
 antidad-rewrite.module   URL 级 · 全部 App 内去广告 · 25 解密 · 不含域名级规则
 ```
 
@@ -48,8 +50,8 @@ antidad-rewrite.module   URL 级 · 全部 App 内去广告 · 25 解密 · 不�
 
 | 类 | 档位 | 模块文件 | 内容 | 解密目标 | 适用 |
 |---|---|---|---|---|---|
-| 域名级 | **整合版**（推荐） | `antidad-full.module` | anti-AD + blackmatrix7 域名集 + 767 条关键词/IP + 4 条知乎域名/IP，去重后约 29.6 万域名 | **0** | 默认选择。双源互补，覆盖最广 |
-| 域名级 | 轻量版 | `antidad-lite.module` | blackmatrix7 AdvertisingLite ×2，约 3.8 万 | **0** | 省流量、少误杀 |
+| 域名级 | **整合版**（推荐） | `antidad-full.module` | anti-AD + 217heidai + Cats-Team 双源广告域名集 + 436 条关键词/通配符 + 4 条知乎域名/IP，去重后约 33.2 万域名 | **0** | 默认选择。三源互补，覆盖最广 |
+| 域名级 | 轻量版 | `antidad-lite.module` | 217heidai AdBlock Lite（仅国内域名），6,185 条 | **0** | 省流量、少误杀（比旧 bm7 lite 小 6 倍） |
 | 域名级 | 严格版 | `antidad-strict.module` | 整合版 + LOWERTOP AntiAD | **0** | ⚠️ 额外拦遥测/推送域，**会误杀**，见第五节 |
 | URL 级 | **重写整合**（推荐） | `antidad-rewrite.module` | App开屏 + 知乎 + B站 + 微信公众号，**全部内联**，**不含任何域名级规则** | **25** | ⭐ 主力。所有 URL 级去广告只装这一个 |
 | URL 级 | 开屏（子集） | `antidad-splash.module` | 仅 `antidad-rewrite` 里的 App 开屏部分 | 9 | 只要开屏、不碰 B站脚本 |
@@ -59,17 +61,33 @@ antidad-rewrite.module   URL 级 · 全部 App 内去广告 · 25 解密 · 不�
 URL 级档位没有任何域名级 `REJECT`，白名单在那里没有放行对象 —— 注进去只会让两个模块出现
 逐字重复的同样 3 行，那正是本README要消灭的「重叠」。这条也由 `audit_layers.py` 断言。
 
-**为什么整合版要做双源**（2026-09-28 复测）：anti-AD 102,114 条、blackmatrix7 域名集 285,470 条，
-**两者去重后是 295,994 条**。即 anti-AD 的 89.7%（91,590 条）本来就在 blackmatrix7 里，
-反过来说 blackmatrix7 只能覆盖 anti-AD 的九成 —— 它是聚合型列表，anti-AD 本就是它的上游之一。
-anti-AD 单独贡献 **10,524 条**独有域名。量不大，**但引用成本是零**（`DOMAIN-SET` 一条、不必开 MITM），
-所以保留双源。
+**为什么整合版要做三源**（2026-12-15 换源时实测，按 `lstrip(".")` 归一化后去重）：
 
-> ⚠️ 本段此前写的是「交集只有 1,926 条、去重后 382,242 条」——**错的**。
-> 那个数把两个有交集的源**直接相加当并集**算，得出的交集自然是假的。实测交集 91,590 条。
-> 教训见第 22 条坑。
+| 源 | 条数 | 独有贡献（不在另外两源里） |
+|---|---|---|
+| anti-AD 主列表 | 101,921 | 10,800 |
+| 217heidai `adblocksurge.list` | 280,381 | 89,902 |
+| Cats-Team `adrules_surge_domainset.txt` | 226,314 | 25,863 |
+| **三源并集** | **331,919** | — |
+
+两两交集：anti-AD∩217 = 76,246 · anti-AD∩Cats = 86,218 · 217∩Cats = 185,576。
+三源并集 **331,919 条域名**，比旧的 bm7+anti-AD 并集（309,541）多 2.2 万，但**只覆盖旧并集的 68.5%**（旧 bm7
+停更在 10-27；新旧并集相比**丢掉 97,593 个旧域名、新增 119,971 个新域名**）—— 这是换源的真实代价，
+已在 2026-12-15 的变更里写明。关键词层同时从 bm7 的 278 条改成 Cats-Team 的 **23 条关键词 + 413 条通配符**。
+
+> 历史（2026-09-28 复测，当时还是 bm7）：anti-AD 102,114 条、bm7 域名集 285,470 条，两者去重后 295,994 条，
+> 交集 91,590 条。更早还写过「交集只有 1,926 条、去重后 382,242 条」——那是把有交集的两源直接相加当并集，错的。
+> 教训见第 22 条坑：比较两个源必须先归一化再算交集。
 
 **三个域名级档位是纯 REJECT，不含 URL 重写和脚本，不需要开启 MITM、不用装证书。**
+
+> 换源后整合版里多了 **413 条 `DOMAIN-WILDCARD`**（来自 Cats-Team，如 `*-ad-sign.byteimg.com`）
+> 和 23 条 `DOMAIN-KEYWORD`。小火箭 2.x 支持这两种类型（其自身规则说明里列出）；
+> 它们都是域名级规则、不需要解密。⚠️ 旧版小火箭若忽略 `DOMAIN-WILDCARD`，那 413 条不生效，
+> 但 `DOMAIN-SET` 域名主体照旧工作。
+> **旧的 bm7 有 489 条 `IP-CIDR` 规则，Cats-Team 没有等价 IP 层** —— 这是换源丢掉的一部分覆盖。
+> 轻量版注意：217heidai Lite 只有 **6,185 条**（「仅国内域名」），比旧 bm7 AdvertisingLite 的
+> 37,692 条小 6 倍，覆盖明显缩减；它不含关键词层。
 
 **三个 URL 级档位都需要 MITM**（`[URL Rewrite]` + `[Script]`），不打算开 HTTPS 解密就别装。
 它们不是三选三，而是 **`antidad-rewrite` = `splash` + `zhihu` + B站** —— 装了整合档就不需要另外两个。
@@ -175,7 +193,7 @@ https://www.zhihu.com/commercial_api/banners_v3/mobile_banner
 https://api.zhihu.com/brand/question/123/card?...       ← 品牌卡片
 ```
 
-HTTPS 把请求切成「域名 + 加密路径」两段，**域名级规则只看得到域名那一段**，所以 `antidad-full.module` 里那 29.6 万条域名规则在原理上就拦不到它们。要拦只能解密后按路径匹配 —— 这就是这一档存在的原因。
+HTTPS 把请求切成「域名 + 加密路径」两段，**域名级规则只看得到域名那一段**，所以 `antidad-full.module` 里那 33.2 万条域名规则在原理上就拦不到它们。要拦只能解密后按路径匹配 —— 这就是这一档存在的原因。
 
 顺带说明：自建库的域名集里含 "zhihu" 的只有 4 条，且**全是误匹配**（`.bozhihua.com`、`.sibozhihui-lc.com`、`.zhihu.xmcimg.com`、`.zhihuiduijian.com`），一条都不管用。
 
@@ -449,7 +467,7 @@ URL 层 = `URL-REGEX` 行、`[URL Rewrite]` 段、`[Script]` 段、`[MITM]` 段�
 `bilibili-proto.js` 里唯一一处 `require()` 位于 text-decoder polyfill 内、被
 `typeof module && module.exports` 守卫 —— 小火箭运行时没有 `module` 对象，该分支不会执行。
 
-剩下的远程依赖只有规则集（anti-AD / blackmatrix7 的 `DOMAIN-SET`、`RULE-SET`）和
+剩下的远程依赖只有规则集（anti-AD / 217heidai / Cats-Team 的 `DOMAIN-SET` 与 Cats-Team 的 `RULE-SET`）和
 微信公众号那一条脚本（`NobyDa/Script` 的 `Wechat.js`），`verify.py` 每天盯活。
 
 本地运行（只用标准库，不需要装依赖）：
@@ -465,11 +483,11 @@ python3 scripts/audit_layers.py           # 校验分层（域名级只管域名
 
 **两点和以前不一样**：
 
-1. `build.py` 现在会**联网** —— 它要为 `inline_filtered` 的源（`bm-keyword-ip` / `bm-lite`）
-   拉上游并剔除 `URL-REGEX`。拉不到会直接报错退出，**不静默退回旧内容**
-   （否则你会以为模块更新了，其实还是几天前的快照）。
-2. `build.yml` 因此多了**每日定时**（04:30 UTC+8）—— 那两个上游文件每 1~2 天更新一次，
-   没有定时就吃不到。域名主体不受影响，它走 `DOMAIN-SET` 远程引用，始终跟随上游。
+1. `build.py` 现在会**联网** —— 它要为 `inline_filtered` 的源（换源后是 `ad-keyword`，即 Cats-Team 的
+   `adrules-surge.conf`）拉上游并剔除 `DOMAIN-SUFFIX`，只内联关键词+通配符 436 条。拉不到会直接报错退出，
+   **不静默退回旧内容**（否则你会以为模块更新了，其实还是几天前的快照）。
+2. `build.yml` 因此保留了**每日定时**（04:30 UTC+8）—— Cats-Team / 217heidai 都是每天多次更新，
+   没有定时就吃不到关键词/通配符的最新版。域名主体走 `DOMAIN-SET` 远程引用，始终跟随上游。
 
 **漂移检测怎么判**：规则集每天更新，内容哈希必然变，所以不用哈希当判据。`verify.py` 用「条数」和「字节数」双指标 —— 条数下降超过 15%、或字节缩水超过 30%，就判定异常并开 issue。这能抓到上游被清空、换格式、或不可达。
 
@@ -479,13 +497,12 @@ python3 scripts/audit_layers.py           # 校验分层（域名级只管域名
 
 **Q：为什么不把规则集直接存进仓库，彻底不依赖上游？**
 
-A：代价大于收益。存进来约 7.7 MB（双源并集），Git 会随每日更新膨胀；而且上游本来就在每天更新，自己搬运反而更容易变旧。**当前方案唯一的依赖是上游规则集的 URL 不变**，而 anti-AD 极其稳定。`verify.py` 每天盯着，真出问题会开 issue。
+A：代价大于收益。存进来约 16 MB（三源并集），Git 会随每日更新膨胀；而且上游本来就在每天更新，自己搬运反而更容易变旧。**当前方案唯一的依赖是上游规则集的 URL 不变**，而 anti-AD / 217heidai / Cats-Team 都在稳定更新。`verify.py` 每天盯着，真出问题会开 issue。
 
-> ⚠️ **blackmatrix7 已于 2026-10-16 公告停止维护，并于 2026-11-28 被作者归档（只读）**：
-> 公告里说的新仓库 `magical404/MagicRule` **2026-12-15 实测已 404 打不开**（原 issue #1747 也已删除）；
-> bm7 最后一次提交停在 2026-10-27。本项目 28.6 万条域名（整合版的绝对主体）来自它 ——
-> 冻结后不会立刻失效（拦已知域名，已收录的照样拦），但会逐渐拦不到新出现的广告域名，
-> URL 级重写的上游接口改动更是完全跟不到。换源方案见 Obsidian 笔记「小火箭反广告配置」第七节。
+> ⚠️ **blackmatrix7 已于 2026-10-16 公告停止维护，2026-11-28 被作者归档（只读）**，最后提交停在 2026-10-27；
+> 公告里说的新仓库 `magical404/MagicRule` 2026-12-15 实测已 404。**本项目已于 2026-12-15 换源**：
+> 广告域名集改用 [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters) + [Cats-Team/AdRules](https://github.com/Cats-Team/AdRules)
+> 双源，关键词/通配符来自 Cats-Team，anti-AD 保留。详见 §二 / §十一 与已知坑 30。
 
 如果以后确实需要完全自主，可以加一条 workflow 把上游合并后推到 `dist` 分支，把模块指向自己的 `dist` —— 现有的 `build.py` 数据结构已经为此留好了位置。
 
@@ -504,7 +521,7 @@ A：实测 `raw.githubusercontent.com` 在本机**间歇性不通**（同一次�
 ## 十、已知坑
 
 1. **域名集必须用 `DOMAIN-SET` 引用**，关键词/IP 集必须用 `RULE-SET`。用错等于没拦。
-2. **`AdvertisingLite` 是 `Advertising` 的兄弟目录，不是子目录**。拼成 `.../Advertising/AdvertisingLite/...` 会 404。本仓库的 `sources.json` 里已按正确路径登记。
+2. （历史·bm7）**`AdvertisingLite` 是 `Advertising` 的兄弟目录，不是子目录**。拼成 `.../Advertising/AdvertisingLite/...` 会 404。换源后已不适用；217heidai 的 Lite 是 `dist/adblocksurgelite.list`（在 `dist` 分支）。
 3. **白名单必须在 REJECT 之前**，否则不生效。
 4. **全局路由必须是「配置」模式**。
 5. **不要一次性装完所有反广告模块**。模块间规则会叠加，出问题难定位。一个档位一个档位来。
@@ -603,28 +620,57 @@ A：实测 `raw.githubusercontent.com` 在本机**间歇性不通**（同一次�
     bm7 最后提交停在 2026-10-27。本项目 28.6 万条域名（整合版绝对主体）来自它，冻结后已收录的照拦，
     但新出现的广告域名不会再进。`mingforge/ios-rules`（基于 bm7 重建、每日自动更新，
     Advertising 两个文件与 bm7 当前字节一致）和 `peiyingyao/Rule-for-OCD`（bm7 活跃 fork）
-    是候选继任源 —— 换之前必须核对其内容差异并跑 `verify.py --update-baseline` 重定基线。
-    ⚠️ **当前尚未换源**（`sources.json` 仍指向 bm7）；换源属高危改动，等确认后再做。
+    是候选继任源 —— 但它们都只是**把 10-27 的 bm7 快照照搬/续更**，广告文件与停更的 bm7 字节一致，
+    不能当「活源」。
+30. **⭐ 2026-12-15 换源：广告域名源从已归档的 blackmatrix7 换成 217heidai + Cats-Team**。
+    用户拍板后，实测选了两个**真在更新**的源：
+    - **217heidai/adblockfilters**（每 8 小时更新，GitHub Actions 12-14 还在跑）——
+      `dist/adblocksurge.list` 是 Surge/Shadowrocket 的 DOMAIN-SET 纯域名格式（每行前导点），
+      280,381 条；`dist/adblocksurgelite.list` 是它的国内 Lite 版，6,185 条（当轻量档）。
+      ⚠️ 2026-11-20 该仓库把产物从 `main` 搬到了 **`dist`** 分支，旧链接已废。
+    - **Cats-Team/AdRules**（每日更新，3,715★）——
+      `adrules_surge_domainset.txt` 226,314 条纯域名（DOMAIN-SET）；
+      `adrules-surge.conf` 是同源规则集（23 关键词 + 413 通配符 + 226,314 域名），
+      用 `inline_filtered` 丢掉 DOMAIN-SUFFIX、只内联关键词+通配符 436 条。
+    **选源时试过/排除的**：
+    - `magical404/MagicRule`：404，不存在；
+    - `mingforge/ios-rules`、`peiyingyao/Rule-for-OCD`、「bm7 fork」：广告列表仍是 10-27 冻结内容，
+      只是镜像/搬运；`tomcatcoffee/ios_rule_script` 12-14 有提交但广告文件没动；
+    - `GMOogway/shadowrocket-rules`：213,162 条 `sr_reject_list.module` 是在更新的，
+      但它把全部规则写成模块内的 `DOMAIN-SUFFIX,…,REJECT` 行（8.9 MB），不能当 DOMAIN-SET；
+    - `Loyalsoldier/clash-rules`：是 Clash YAML，不行。
+    **换源的代价（必须记住）**：新三源并集 331,919 域名（anti-AD + 217heidai + Cats-Team），
+    但**只覆盖旧 bm7+anti-AD 并集的 68.5%** —— 与旧并集相比丢了 97,593 个旧域名、换来 119,971 个新域名。
+    旧的 489 条 `IP-CIDR` + 278 条 `DOMAIN-KEYWORD` 层**没有等价替代**：
+    新源只有 23 条关键词 + 413 条通配符（无 IP-CIDR），所以 bm7 的关键词 + IP 层是缩水的。
+    `sources.json`：`bm-domain` → `ad-domain`、`bm-keyword-ip` → `ad-keyword`、
+    `bm-lite-domain` → `ad-lite-domain`，新增 `ad-cats-domain`，删掉无对象的 `bm-lite`。
+    `verify.py --update-baseline` 已把新源实测写回 `sources.json`（`measured_at = 2026-12-15`）。
+    **未换的**：`zhihu-domain` / `zhihu-url` 仍是 blackmatrix7 的内联规则（那是内联内容、不是远程引用，
+    bm7 归档不影响；哪天要换成官方新仓再单独议）。
 
 ---
 
 ## 十一、上游来源与实测基线
 
-基线日期 **2026-09-21**：
+基线日期 **2026-12-15**（换源后重测；旧 2026-09-21 基线见历史）：
 
 | 源 | 引用类型 | 条数 | 大小 | 主页 |
 |---|---|---|---|---|
-| anti-AD 主列表 | DOMAIN-SET | 100,732 | 2.0 MB | [privacy-protection-tools/anti-AD](https://github.com/privacy-protection-tools/anti-AD) |
-| blackmatrix7 Advertising（域名集） | DOMAIN-SET | 283,435 | 5.7 MB | [blackmatrix7/ios_rule_script](https://github.com/blackmatrix7/ios_rule_script) |
-| blackmatrix7 Advertising（关键词+IP+正则） | RULE-SET → **构建时剔除 URL-REGEX 后内联 767 条** | 781 | 26 KB | 同上 |
-| blackmatrix7 AdvertisingLite（域名集） | DOMAIN-SET | 37,692 | 596 KB | 同上 |
-| blackmatrix7 AdvertisingLite（关键词+IP） | RULE-SET → **构建时剔除 URL-REGEX 后内联 374 条** | 376 | 12.9 KB | 同上 |
+| anti-AD 主列表 | DOMAIN-SET | 101,921 | 2.1 MB | [privacy-protection-tools/anti-AD](https://github.com/privacy-protection-tools/anti-AD) |
+| 217heidai 广告合并域名集（`adblocksurge.list`） | DOMAIN-SET | 280,381 | 6.2 MB | [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters)（`dist` 分支，每 8h） |
+| Cats-Team AdRules 域名集（`adrules_surge_domainset.txt`） | DOMAIN-SET | 226,314 | 5.0 MB | [Cats-Team/AdRules](https://github.com/Cats-Team/AdRules)（每日） |
+| Cats-Team AdRules（关键词 + 通配符） | 从 `adrules-surge.conf` **剔除 226,314 条 DOMAIN-SUFFIX 后内联 436 条**（23 关键词 + 413 通配符） | 226,750 | 7.9 MB | 同上 |
+| 217heidai AdBlock Lite（`adblocksurgelite.list`） | DOMAIN-SET | 6,185 | 130 KB | [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters)（`dist` 分支） |
 | LOWERTOP AntiAD（仅严格档） | RULE-SET | 205 | 8.3 KB | [LOWERTOP/Shadowrocket-First](https://github.com/LOWERTOP/Shadowrocket-First) |
 | 知乎 域名/IP 层（整合版 / 严格版 / 知乎补丁） | **INLINE** | 4 | 260 B | blackmatrix7 `rewrite/.../ZhihuAssistantPlus/zhihu_plus.sgmodule` |
 | 知乎 URL 层（重写整合 / 知乎补丁） | **INLINE** | 8 | 1.0 KB | 同上 |
 | App 开屏广告（仅开屏补丁） | **INLINE** | 9 | 803 B | [deezertidal/shadowrocket-rules](https://github.com/deezertidal/shadowrocket-rules) `AdBlock.module` |
 
-⚠️ 表中 `DIRECT` 类基线是 2026-09-21 的快照，`verify.py` 每天用当前实测对照它做漂移判断；
+> bm7 的旧基线（Advertising 域名集 283,435 / 关键词+IP 781 / AdvertisingLite 37,692 / 376）已经从 `sources.json` 移除，
+> 历史见本 README 的 git 记录与 Obsidian 笔记。
+
+⚠️ 表中基线是 2026-12-15 换源后实测的快照，`verify.py` 每天用当前实测对照它做漂移判断；
 `measured` 字段里的数字**是漂移基线而不是当前值**，当前值见 `STATUS.md`。
 
 规则内容归各上游作者所有，本仓库只做编排、白名单和校验。
