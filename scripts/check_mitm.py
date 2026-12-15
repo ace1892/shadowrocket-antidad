@@ -6,6 +6,8 @@
 
 只检查真正的 URL 级规则：
   · [URL Rewrite] 段的 `^https?://...` 行
+  · [Body Rewrite] 段的 `http-response ...` 行（jq 变体同理）
+  · [Map Local] 段的 `^https?://... data-type=...` 行
   · [Rule] 段的 `URL-REGEX,...` 行
   · [Script] 段每条 `pattern=` 里的正则
 **不检查** `RULE-SET,<url>` / `DOMAIN-SET,<url>` —— 那是规则集地址，不是解密目标。
@@ -66,13 +68,17 @@ def expand(host: str):
     g = _outer_group(host)
     if g:
         a, b = g
-        alts = _split_top(host[a + 1:b])
+        inner = host[a + 1:b]
+        # `(?:a|b)` 非捕获组：先剥掉 `?:`，否则会被当成普通字符、展开出 `0:api...` 这种假域名
+        if inner.startswith('?:'):
+            inner = inner[2:]
+        alts = _split_top(inner)
         if len(alts) > 1:
             out = []
             for alt in alts:
                 out += expand(host[:a] + alt + host[b + 1:])
             return out
-        return expand(host[:a] + host[a + 1:b] + host[b + 1:])   # 单元素括号，去掉
+        return expand(host[:a] + inner + host[b + 1:])   # 单元素括号，去掉
     h = re.sub(r'\\[dws]\+?', '0', host)      # \d \w \s 及量词 → 0
     h = h.replace('+', '').replace('*', '0').replace('?', '0')
     return [h] if '.' in h else []
@@ -113,6 +119,21 @@ def rule_targets(text: str):
         s = line.strip()
         if s.startswith('^'):
             h = host_of(unesc(s))
+            if h:
+                targets.update(c.lower() for c in expand(h))
+    # [Body Rewrite]：`http-response <url-regex> <replacement>`，取类型后的第一个 token
+    for line in section(text, 'Body Rewrite').splitlines():
+        s = line.strip()
+        m = re.match(r'(?:http-request|http-response)(?:-jq)?\s+(\S+)', s)
+        if m and m.group(1).startswith('^'):
+            h = host_of(unesc(m.group(1)))
+            if h:
+                targets.update(c.lower() for c in expand(h))
+    # [Map Local]：`^https?://... data-type=text data="..." ...`，取首个 token
+    for line in section(text, 'Map Local').splitlines():
+        s = line.strip()
+        if s.startswith('^'):
+            h = host_of(unesc(s.split()[0]))
             if h:
                 targets.update(c.lower() for c in expand(h))
     # [Rule]：只认 URL-REGEX 行；RULE-SET / DOMAIN-SET 是规则集地址，跳过

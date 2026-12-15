@@ -5,7 +5,7 @@
 
 [Rule]
 # ==========================================================================
-# 本文件由 scripts/build.py 生成于 2026-12-15 12:40 (UTC+8)
+# 本文件由 scripts/build.py 生成于 2026-12-15 13:50 (UTC+8)
 # 不要直接改这里 —— 改 whitelist.txt 或 sources.json，然后重新构建。
 # 源基线日期：2026-12-15
 # 生效白名单：3 条（来自 whitelist.txt）
@@ -507,23 +507,30 @@ DOMAIN-WILDCARD,zcchyw*.xyz,REJECT
 DOMAIN-WILDCARD,zhizhizhizhi.oss-*.aliyuncs.com,REJECT
 
 # --------------------------------------------------------------------------
-# ⑥ 知乎广告 · 域名/IP 层（官方 ZhihuAds，内联）
-#     内联 13 条 / 1,281 字节（不远程引用，规避上游重组目录导致的静默失效）
-#     来源 https://github.com/blackmatrix7/ios_rule_script
-#     ★ 2026-09-28 从原 zhihu-inline 拆出：这 4 条是**连接层 REJECT**（域名 + IP 段），
-#     不需要 MITM，属于域名级模块的活。原先放在「重写整合」里 → 该模块变成「URL 
-#     级却带域名级规则」，且只装它的人会漏拦这 4 条。现归 antidad-full / strict / zhihu。
-#     原第 5 条的 `DOMAIN,appcloud2.in.zhihu.com,REJECT` **已删除** —— 实测该域已躺在 
-#     blackmatrix7 Advertising 域名集里（anti-AD 亦有），域名级模块早已整域 REJECT，
-#     留着就是跨模块死代码。若上游哪天移除该域，看本节记录补回。注：本源的 measured 
-#     记的是**上游 .sgmodule 的条数（13）**、不是本源的 4 条 —— 拆成两源后仍共用同一个 url，
-#     verify.py 因此对两者做的是「上游文件漂移」监控（内联源不跟随上游更新，
-#     这里只用于发现上游重写）。
+# ⑥ 知乎广告 · 域名/IP 层（fmz200 内联）
+#     内联 9 条 / 353 字节（不远程引用，规避上游重组目录导致的静默失效）
+#     来源 https://github.com/fmz200/wool_scripts
+#     2026-12-15 换源：blackmatrix7 的 ZhihuAds 自 2025-06 冻结（且原套规则里 
+#     related-readings 的正则把 answers 拼成了 anwsers，从未生效），改用仍在维护的 fmz200/
+#     wool_scripts（GPL-3.0，blockAds.srmodule 最后更新 2026-12-12）里知乎段的连接层规则。
+#     这些规则和原 bm7 一样是域名 / IP / IPv6 的连接层 REJECT，不需要 MITM，归域名级档位。
+#     本段 = fmz200 [Rule] 知乎段去重后的 9 条：6 个域名 + 2 个 IPv4 /32 + 1 个 IPv6 /128。
+#     fmz200 原文的 appcloud2.in.zhihu.com 保留（与 antiad / Cats 域名集重叠，
+#     在整合版里是冗余但无害）；旧 bm7 的两个 IP 仍在（118.89.204.198 与 2402:…:96b6），
+#     策略从 REJECT-DROP 改成 fmz200 的 REJECT，并新增 103.41.167.237。注意：zhihu-domain 
+#     的 4 个旧 IP 扫描源已不在 fmz200 的规则里 —— 旧的 bm7 URL 规则用 103.41.167.226/234/
+#     235/236 做过目标，现整套换成 fmz200，不再解密这些 IP。verify 用 local（见 
+#     zhihu-upstream 看上游漂移）。
 # --------------------------------------------------------------------------
+DOMAIN,appcloud.zhihu.com,REJECT
+DOMAIN,appcloud2.in.zhihu.com,REJECT
 DOMAIN,mqtt.zhihu.com,REJECT
 DOMAIN,sugar.zhihu.com,REJECT
-IP-CIDR,118.89.204.198/32,REJECT-DROP,no-resolve
-IP-CIDR,2402:4e00:1200:ed00:0:9089:6dac:96b6/128,REJECT-DROP,no-resolve
+DOMAIN,crash2.zhihu.com,REJECT
+DOMAIN,zxid-m.mobileservice.cn,REJECT
+IP-CIDR,118.89.204.198/32,REJECT,no-resolve
+IP-CIDR,103.41.167.237/32,REJECT,no-resolve
+IP-CIDR6,2402:4e00:1200:ed00:0:9089:6dac:96b6/128,REJECT,no-resolve
 
 # --------------------------------------------------------------------------
 # ⑦ LOWERTOP AntiAD（严格档专用）

@@ -1,11 +1,11 @@
 #!name= 反广告 · 重写整合
-#!desc= App开屏 + 知乎 + B站 + 微信公众号 去广告 · 25 个解密目标 · 纯 URL 层、不含域名级规则 · ⚠️ 必须开 HTTPS 解密
+#!desc= App开屏 + 知乎 + B站 + 微信公众号 去广告 · 26 个解密目标 · 纯 URL 层、不含域名级规则 · ⚠️ 必须开 HTTPS 解密
 #!author= ace1892 · 仓库 https://github.com/ace1892/shadowrocket-antidad
 #!icon= https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/AdWhite.png
 
 [Rule]
 # ==========================================================================
-# 本文件由 scripts/build.py 生成于 2026-12-15 12:40 (UTC+8)
+# 本文件由 scripts/build.py 生成于 2026-12-15 13:56 (UTC+8)
 # 不要直接改这里 —— 改 whitelist.txt 或 sources.json，然后重新构建。
 # 源基线日期：2026-12-15
 # 白名单：本档全是 URL 层规则，没有任何域名级 REJECT，故不注入白名单
@@ -15,27 +15,14 @@
 # ==========================================================================
 
 # --------------------------------------------------------------------------
-# ① 知乎广告 · URL 层（官方 ZhihuAds，内联）
-#     内联 13 条 / 1,281 字节（不远程引用，规避上游重组目录导致的静默失效）
-#     来源 https://github.com/blackmatrix7/ios_rule_script
-#     ★ 2026-09-28 从原 zhihu-inline 拆出：7 条 URL-REGEX + 1 条 USER-AGENT，
-#     都是**必须解密才生效**的规则，留在 URL 级模块。USER-AGENT 单独说明：HTTPS 下 UA 
-#     在密文里，**不开解密读不到**，所以它同属 URL 层、
-#     不能挪去域名级模块（挪过去就永远失效）。规则为**内联**而非 RULE-SET 引用：上游 
-#     blackmatrix7 会重组目录，本项目已亲历一次『模块引用路径被删而静默死亡』；此套规则自 
-#     2025-06 未变更、仅 1.3 KB，内联可彻底消除 404 风险。www.zhihu.com 为规则所需，官方 
-#     ZhihuAds_MITM 只声明了 api.zhihu.com 与 zhuanlan.zhihu.com，此处已补。注：measured 
-#     记的是上游 .sgmodule 的 13 条（两源共用同一 url，verify.py 做的是上游漂移监控），
-#     本源实际 8 条。
+# ① 知乎广告 · COOKIE/UA 层（fmz200，1 条）
+#     内联 1 条 / 25 字节（不远程引用，规避上游重组目录导致的静默失效）
+#     来源 https://github.com/fmz200/wool_scripts
+#     1 条 USER-AGENT,"AVOS*",REJECT（fmz200 原文带引号）。HTTPS 下 UA 在密文里，
+#     必须解密后才能读到 —— 因此它属 URL 层，不能挪去域名级模块（挪过去就永远失效）。
+#     这条来自 fmz200 blockAds.srmodule 的 [Rule] 知乎段，原样保留。
 # --------------------------------------------------------------------------
-URL-REGEX,^https?:\/\/(api\.zhihu\.com|(103\.41\.167\.(226|234|235|236)))\/brand\/question\/\d+/card\?,REJECT
-URL-REGEX,^https?:\/\/(api\.zhihu\.com|(103\.41\.167\.(226|234|235|236)))\/commercial_api\/launch_v2\?,REJECT
-URL-REGEX,^https?:\/\/(api\.zhihu\.com|(103\.41\.167\.(226|234|235|236)))\/explore\/entry\/tips,REJECT-TINYGIF
-URL-REGEX,^https?:\/\/(www\.zhihu\.com|(103\.41\.167\.(226|234|235|236)))\/api\/v4/(questions|anwsers)\/\d+/related-readings,REJECT-TINYGIF
-URL-REGEX,^https?:\/\/(www\.zhihu\.com|(103\.41\.167\.(226|234|235|236)))\/api\/v4\/answers\/\d+\/recommendations,REJECT
-URL-REGEX,^https?:\/\/(www\.zhihu\.com|(103\.41\.167\.(226|234|235|236)))\/commercial_api\/banners_v3\/mobile_banner,REJECT-TINYGIF
-URL-REGEX,^https?:\/\/zhuanlan\.zhihu\.com\/api\/articles\/\d+\/recommendation,REJECT-TINYGIF
-USER-AGENT,AVOS*,REJECT
+USER-AGENT,"AVOS*",REJECT
 
 [URL Rewrite]
 
@@ -98,10 +85,74 @@ USER-AGENT,AVOS*,REJECT
 # 漫画页广告
 ^https?:\/\/manga\.bilibili\.com\/twirp\/comic\.v\d\.Comic\/(Flash|ListFlash) - reject-dict
 
+# --------------------------------------------------------------------------
+# ④ 知乎广告 · URL 重写（fmz200 内联）
+#     内联 9 条 / 671 字节（不远程引用，规避上游重组目录导致的静默失效）
+#     来源 https://github.com/fmz200/wool_scripts
+#     2026-12-15 换源：知乎 URL 层从 blackmatrix7 的 7 条 URL-REGEX 换成 fmz200 blockAds.
+#     srmodule 的 9 条 [URL Rewrite]。其中 8 条是 - reject（开屏 launch_v2、热榜 
+#     hot_recommendation、MCN 链接卡、相关阅读 related-readings、mobile_banner、zhuanlan 
+#     recommendation、my_card 等），1 条是 link.zhihu.com/?target= 的 302 
+#     解包（把跳转链接还原成目标 URL）。旧 bm7 的 brand/question/%d/card 与 explore/entry/
+#     tips 两条 fmz200 不再覆盖，已随 bm7 一起退役（见 README 第十节）；related-readings 
+#     的旧拼写 anwsers 错误也一并消失。
+# --------------------------------------------------------------------------
+^https:\/\/api\.zhihu\.com\/unlimited\/go\/my_card - reject
+^https:\/\/api\.zhihu\.com\/ab\/api\/v1\/products\/zhihu\/platforms\/ios\/config - reject
+^https:\/\/link\.zhihu\.com\/\?target=(?:https?)?(?:%3A|:)?(?:\/\/|%2F%2F)?(.*) http://$1 302
+^https:\/\/www\.zhihu\.com\/api\/v4\/hot_recommendation - reject
+^https:\/\/www\.zhihu\.com\/api\/v4\/mcn\/v2\/linkcards\? - reject
+^https:\/\/www\.zhihu\.com\/api\/v4/(?:answers|questions)\/\d+/related-readings - reject
+^https:\/\/www\.zhihu\.com\/commercial_api\/banners_v3\/mobile_banner - reject
+^https:\/\/zhuanlan\.zhihu\.com\/api\/articles\/\d+\/recommendation - reject
+^https:\/\/zhstatic\.zhihu\.com\/brand-ad - reject
+
+[Body Rewrite]
+
+# --------------------------------------------------------------------------
+# ⑤ 知乎广告 · 响应正文重写（fmz200，1 条）
+#     内联 1 条 / 121 字节（不远程引用，规避上游重组目录导致的静默失效）
+#     来源 https://github.com/fmz200/wool_scripts
+#     2026-12-15 新增 [Body Rewrite] 段（build.py 原先只支持 Rule / URL Rewrite / Script 
+#     三种段，本轮扩到 5 种）。1 条 fmz200 原文：把 api.zhihu.com/search/recommend_query/v2 
+#     响应里的 recommend_queries 字段替换成 {}，去掉搜索页猜你想搜的推荐词。注意这是新版 
+#     Shadowrocket 的 [Body Rewrite] 语法（http-response <url正则> <替换式>），不是旧版的 
+#     URL-REGEX。
+# --------------------------------------------------------------------------
+http-response ^https:\/\/api\.zhihu\.com\/search\/recommend_query\/v2\? "recommend_queries":\{.+\} "recommend_queries":{}
+
+[Map Local]
+
+# --------------------------------------------------------------------------
+# ⑥ 知乎广告 · 本地映射（fmz200，14 条）
+#     内联 14 条 / 1,915 字节（不远程引用，规避上游重组目录导致的静默失效）
+#     来源 https://github.com/fmz200/wool_scripts
+#     2026-12-15 新增 [Map Local] 段：14 条 fmz200 原文，全部是 data-type=text data="{}" 
+#     header="Content-Type:application/json" —— 让知乎这些接口直接返回空 JSON，包括开屏 
+#     launch_v2/real_time_launch_v2、顶部横幅、底部卡片、搜索热词、评论头部、会员页弹窗、
+#     广告样式请求等。⚠️ Shadowrocket 对「模块内 Map Local」的解析自 2.2.69（2025-06-30）
+#     才修复；旧版小火箭可能不认这个段。与 [URL Rewrite] 的 reject 目标不同（如 launch_v2 
+#     这里用空 JSON 替代、不再走 reject，因为 fmz200 只在 Map Local 里配它）。
+# --------------------------------------------------------------------------
+^https:\/\/api\.zhihu\.com\/commercial_api\/(?:answer\/\d+\/bottom-v2|article\/\d+\/bottom-v2|banners_v3\/app_topstory_banner|launch_v2|real_time_launch_v2) data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/content-distribution-core\/bubble\/common\/settings data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/(?:moments\/lastread|drama\/hot-drama-list) data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/root\/window data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/(?:bazaar\/float_window|market\/popovers_v2) data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/me\/guides data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/search\/(hot_search|preset_words) data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/www\.zhihu\.com\/api\/v4\/search\/related_queries\/(?:article|answer)\/\d+ data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/comment_v5\/(?:articles|answers)\/\d+\/list-headers data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/prague\/related_suggestion_native\/feed\? data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/v5\.1\/topics\/answer\/\d+\/relation data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/ad-style-service\/request data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/appcloud2\.zhihu\.com\/v3\/resource\?group_name=mp data-type=text data="{}" header="Content-Type:application/json"
+^https:\/\/api\.zhihu\.com\/distribute\/rhea\/qa_ad_card\/h5\/recommendation\? data-type=text data="{}" header="Content-Type:application/json"
+
 [Script]
 
 # --------------------------------------------------------------------------
-# ④ 哔哩哔哩 去广告 · 脚本（内联）
+# ⑦ 哔哩哔哩 去广告 · 脚本（内联）
 #     内联 9 条 / 2,261 字节（不远程引用，规避上游重组目录导致的静默失效）
 #     来源 https://github.com/deezertidal/shadowrocket-rules
 #     ⚠️ 全部为 requires-body=1（需读完整响应体）—— 这是全配置最耗电的一项：
@@ -137,7 +188,7 @@ antidad_bili_8=type=http-response,pattern=^https:\/\/app\.bilibili\.com\/bilibil
 antidad_bili_9=type=http-response,pattern=^https://app\.bilibili\.com/bilibili\.app\.dynamic\.v2\.Dynamic/DynAll$,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/bilibili_dynamic.js
 
 # --------------------------------------------------------------------------
-# ⑤ 微信公众号去广告 · 脚本（内联）
+# ⑧ 微信公众号去广告 · 脚本（内联）
 #     内联 1 条 / 232 字节（不远程引用，规避上游重组目录导致的静默失效）
 #     来源 https://github.com/deezertidal/shadowrocket-rules
 #     ⚠️ 单条脚本，只处理 mp/getappmsgad（文章底部广告），流量极小。脚本作者 Choler & 
@@ -146,10 +197,47 @@ antidad_bili_9=type=http-response,pattern=^https://app\.bilibili\.com/bilibili\.
 # 公众号文章底部广告
 antidad_wechat_1=type=http-response,pattern=^https?:\/\/mp\.weixin\.qq\.com\/mp\/getappmsgad,requires-body=1,script-path=https://raw.githubusercontent.com/NobyDa/Script/master/QuantumultX/File/Wechat.js
 
+# --------------------------------------------------------------------------
+# ⑨ 知乎广告 · 响应脚本（fmz200，12 条）
+#     内联 12 条 / 3,064 字节（不远程引用，规避上游重组目录导致的静默失效）
+#     来源 https://github.com/fmz200/wool_scripts
+#     2026-12-15 新增 [Script] 段：12 条 fmz200 原文（type=http-response, 
+#     requires-body=true），覆盖首页信息流 / 热榜 / 回答详情 / 评论 / 搜索 / 会员页 / 
+#     服务器配置等接口，统一调用 fmz200 的 zhihu.js。脚本已自持到 js/zhihu.js（script-path 
+#     改指本仓库 jsDelivr），上游删文件不会再让这 12 条静默失效；来源与许可见 js/zhihu.js 
+#     头注释。⚠️ fmz200 的这份脚本有一处 bug：topstory/recommend 的 market_card 
+#     分支用了未定义的 item（应为 i），命中该分支会抛 ReferenceError；自持的 js/zhihu.js 
+#     已把这一处改为 i（与上游仅此 1 处不同，文件头有说明），其余字节与上游一致。
+# --------------------------------------------------------------------------
+# 知乎 · 移除首页推广（fmz200）
+antidad_zhihu_1=type=http-response,pattern=^https:\/\/(?:api|page-info)\.zhihu\.com\/(?:answers|articles)\/v2\/\d+,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 移除首页推广（fmz200）
+antidad_zhihu_2=type=http-response,pattern=^https:\/\/api\.zhihu\.com\/commercial_api\/app_float_layer,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 移除首页推广（fmz200）
+antidad_zhihu_3=type=http-response,pattern=^https:\/\/api\.zhihu\.com\/feed\/render\/tab\/config\?,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 移除首页推广（fmz200）
+antidad_zhihu_4=type=http-response,pattern=^https:\/\/api\.zhihu\.com\/(?:moments_v3|topstory\/hot-lists\/total|topstory\/recommend),requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 精简顶部标签（fmz200）
+antidad_zhihu_5=type=http-response,pattern=^https:\/\/api\.zhihu\.com\/root\/tab,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 移除首页推广（fmz200）
+antidad_zhihu_6=type=http-response,pattern=^https:\/\/api\.zhihu\.com\/v2\/topstory\/hot-lists\/everyone-seeing\?,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 移除会员页面推广（fmz200）
+antidad_zhihu_7=type=http-response,pattern=^https:\/\/api\.zhihu\.com\/bazaar\/vip_tab\/header\?,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 移除回答详情页推广（fmz200）
+antidad_zhihu_8=type=http-response,pattern=^https:\/\/api\.zhihu\.com\/next-(?:bff|data|render),requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 移除回答详情页推广（fmz200）
+antidad_zhihu_9=type=http-response,pattern=^https:\/\/api\.zhihu\.com\/questions\/\d+(?:\/answers|\/feeds|\?include=),requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 移除回答详情页推广（fmz200）
+antidad_zhihu_10=type=http-response,pattern=^https:\/\/www\.zhihu\.com\/api\/v4\/(?:articles|answers)\/\d+\/recommendations?\?,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 拦截服务器推送配置（fmz200）
+antidad_zhihu_11=type=http-response,pattern=^https:\/\/appcloud2\.zhihu\.com\/v3\/config,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+# 知乎 · 拦截服务器推送配置（fmz200）
+antidad_zhihu_12=type=http-response,pattern=^https:\/\/m-cloud\.zhihu\.com\/api\/cloud\/config\/all\?,requires-body=1,script-path=https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/js/zhihu.js
+
 [MITM]
 # %APPEND% = 追加到现有解密列表，不覆盖其它模块（含配置里已有的声明）。
 # `-` 前缀 = 排除；已统一排在末尾（先声明、后排除）。
-hostname = %APPEND% acs.m.taobao.com,m*.amap.com,newclient.map.baidu.com,api.m.jd.com,bdsp-x.jd.com,wmapi.meituan.com,api.pinduoduo.com,api.yangkeduo.com,www.xiaohongshu.com,app.bilibili.com,api.bilibili.com,api.biliapi.net,api.biliapi.com,api.bilibili.net,api.vc.bilibili.com,api.live.bilibili.com,manga.bilibili.com,api.zhihu.com,www.zhihu.com,zhuanlan.zhihu.com,103.41.167.226,103.41.167.234,103.41.167.235,103.41.167.236,mp.weixin.qq.com,-*cdn*.biliapi.net,-*tracker*.biliapi.net
+hostname = %APPEND% acs.m.taobao.com,m*.amap.com,newclient.map.baidu.com,api.m.jd.com,bdsp-x.jd.com,wmapi.meituan.com,api.pinduoduo.com,api.yangkeduo.com,www.xiaohongshu.com,app.bilibili.com,api.bilibili.com,api.biliapi.net,api.biliapi.com,api.bilibili.net,api.vc.bilibili.com,api.live.bilibili.com,manga.bilibili.com,api.zhihu.com,www.zhihu.com,link.zhihu.com,zhstatic.zhihu.com,zhuanlan.zhihu.com,mp.weixin.qq.com,appcloud2.zhihu.com,page-info.zhihu.com,m-cloud.zhihu.com,-*cdn*.biliapi.net,-*tracker*.biliapi.net
 
 # --------------------------------------------------------------------------
 # 备注

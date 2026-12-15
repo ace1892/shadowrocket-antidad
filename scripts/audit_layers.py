@@ -4,8 +4,8 @@
 把 2026-09-28 那次手工审计固化成可重复运行的检查。四类断言：
 
   1. 一个模块**不得**同时含域名层与 URL 层规则。
-     域名层 = DOMAIN / DOMAIN-SUFFIX / DOMAIN-KEYWORD / IP-CIDR / RULE-SET / DOMAIN-SET
-     URL 层 = URL-REGEX 行 / [URL Rewrite] 段 / [Script] 段 / [MITM] 段
+     域名层 = DOMAIN / DOMAIN-SUFFIX / DOMAIN-KEYWORD / IP-CIDR / IP-CIDR6 / RULE-SET / DOMAIN-SET
+     URL 层 = URL-REGEX 行 / [URL Rewrite] 段 / [Body Rewrite] 段 / [Map Local] 段 / [Script] 段 / [MITM] 段
      —— 混装意味着「零解密的模块」里塞了只有解密才生效的规则，
         或者「URL 级模块」在做连接层拦截，两个方向的错都在这里抓。
   2. 误杀放行白名单只允许出现在**含域名级黑名单**的档里。
@@ -75,6 +75,8 @@ def parse(path: Path):
         "url_regex": [l for l in rule if l.upper().startswith("URL-REGEX,")],
         "sets": [l for l in rule if l.upper().startswith(("RULE-SET,", "DOMAIN-SET,"))],
         "rewrite": [l for l in body(text, "URL Rewrite") if l.startswith("^")],
+        "body_rewrite": body(text, "Body Rewrite"),
+        "map_local": [l for l in body(text, "Map Local") if l.startswith("^")],
         "scripts": body(text, "Script"),
         "mitm": mitm_items(text),
         "whitelist": any(l.lower().startswith(WHITELIST_MARK) for l in rule),
@@ -84,7 +86,8 @@ def parse(path: Path):
 def audit(info, pool):
     name = info["path"].name
     domain_level = bool(info["domain_rules"] or info["sets"])
-    url_level = bool(info["url_regex"] or info["rewrite"] or info["scripts"] or info["mitm"])
+    url_level = bool(info["url_regex"] or info["rewrite"] or info["body_rewrite"]
+                     or info["map_local"] or info["scripts"] or info["mitm"])
 
     problems = []
     if name in SUBSETS:
@@ -95,11 +98,15 @@ def audit(info, pool):
         else:
             p_rule = {l for p in parents for l in p["rule"]}
             p_rw = {l for p in parents for l in p["rewrite"]}
+            p_body = {l for p in parents for l in p["body_rewrite"]}
+            p_ml = {l for p in parents for l in p["map_local"]}
             p_sc = {l for p in parents for l in p["scripts"]}
             p_mitm = {m for p in parents for m in p["mitm"]}
             for label, mine, theirs in (
                     ("[Rule]", info["rule"], p_rule),
                     ("[URL Rewrite]", info["rewrite"], p_rw),
+                    ("[Body Rewrite]", info["body_rewrite"], p_body),
+                    ("[Map Local]", info["map_local"], p_ml),
                     ("[Script]", info["scripts"], p_sc),
                     ("[MITM]", sorted(info["mitm"]), p_mitm)):
                 extra = [x for x in mine if x not in theirs]
@@ -112,6 +119,7 @@ def audit(info, pool):
             problems.append(
                 f"域名层与 URL 层混装：域名规则 {len(info['domain_rules'])} 条 · "
                 f"URL-REGEX {len(info['url_regex'])} 条 · 重写 {len(info['rewrite'])} 条 · "
+                f"正文重写 {len(info['body_rewrite'])} 条 · 本地映射 {len(info['map_local'])} 条 · "
                 f"脚本 {len(info['scripts'])} 条 · MITM {len(info['mitm'])} 条")
         if url_level and not domain_level and info["domain_rules"]:
             problems.append("URL 级模块里出现域名级规则："
@@ -128,6 +136,7 @@ def audit(info, pool):
     print(f"{'OK ' if not problems else '!! '}{name:26s} {kind:6s} "
           f"域名规则 {len(info['domain_rules']):>4} · 规则集 {len(info['sets'])} · "
           f"URL-REGEX {len(info['url_regex']):>2} · 重写 {len(info['rewrite']):>2} · "
+          f"正文重写 {len(info['body_rewrite']):>2} · 本地映射 {len(info['map_local']):>2} · "
           f"脚本 {len(info['scripts']):>2} · MITM {len(info['mitm']):>2} · "
           f"白名单 {'有' if info['whitelist'] else '无'}")
     for p in problems:

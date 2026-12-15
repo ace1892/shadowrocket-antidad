@@ -8,17 +8,17 @@
 
 另附一个 **URL 级整合档**（需要开 HTTPS 解密，不打算开就别装）：
 
-- `antidad-rewrite.module` —— ★ **所有 URL 级去广告一个模块搞定**：App 开屏 + 知乎 + B站 + 微信公众号，**25 个解密目标、0 个 CDN**。见第七节。
+- `antidad-rewrite.module` —— ★ **所有 URL 级去广告一个模块搞定**：App 开屏 + 知乎 + B站 + 微信公众号，**26 个解密目标、0 个 CDN**。见第七节。
 
 **日常只需要两个模块，而且两者不重叠**：
 
 ```
 antidad-full.module      域名级 · 约 33 万条域名 + 436 条关键词/通配符 · 0 解密
-antidad-rewrite.module   URL 级 · 全部 App 内去广告 · 25 解密 · 不含域名级规则
+antidad-rewrite.module   URL 级 · 全部 App 内去广告 · 26 解密 · 不含域名级规则
 ```
 
 > **分层是这个项目的硬约束**：域名级模块里**只有** `DOMAIN*` / `IP-CIDR` / 规则集引用，
-> URL 级模块里**只有** `URL-REGEX` / `[URL Rewrite]` / `[Script]` / `[MITM]`。
+> URL 级模块里**只有** `URL-REGEX` / `[URL Rewrite]` / `[Body Rewrite]` / `[Map Local]` / `[Script]` / `[MITM]`。
 > 两个方向都不许越界 —— 由 `scripts/audit_layers.py` 每次构建时强制断言（见第八节）。
 
 > **另附**：`dist/divert.conf` —— 一份**自建分流订阅**（派生自 johnshall 的 `lazy_group.conf`，
@@ -50,12 +50,12 @@ antidad-rewrite.module   URL 级 · 全部 App 内去广告 · 25 解密 · 不�
 
 | 类 | 档位 | 模块文件 | 内容 | 解密目标 | 适用 |
 |---|---|---|---|---|---|
-| 域名级 | **整合版**（推荐） | `antidad-full.module` | anti-AD + 217heidai + Cats-Team 双源广告域名集 + 436 条关键词/通配符 + 4 条知乎域名/IP，去重后约 33.2 万域名 | **0** | 默认选择。三源互补，覆盖最广 |
+| 域名级 | **整合版**（推荐） | `antidad-full.module` | anti-AD + 217heidai + Cats-Team 双源广告域名集 + 436 条关键词/通配符 + 9 条知乎域名/IP，去重后约 33.2 万域名 | **0** | 默认选择。三源互补，覆盖最广 |
 | 域名级 | 轻量版 | `antidad-lite.module` | 217heidai AdBlock Lite（仅国内域名），6,185 条 | **0** | 省流量、少误杀（比旧 bm7 lite 小 6 倍） |
 | 域名级 | 严格版 | `antidad-strict.module` | 整合版 + LOWERTOP AntiAD | **0** | ⚠️ 额外拦遥测/推送域，**会误杀**，见第五节 |
-| URL 级 | **重写整合**（推荐） | `antidad-rewrite.module` | App开屏 + 知乎 + B站 + 微信公众号，**全部内联**，**不含任何域名级规则** | **25** | ⭐ 主力。所有 URL 级去广告只装这一个 |
+| URL 级 | **重写整合**（推荐） | `antidad-rewrite.module` | App开屏 + 知乎 + B站 + 微信公众号，**全部内联**，**不含任何域名级规则** | **26** | ⭐ 主力。所有 URL 级去广告只装这一个 |
 | URL 级 | 开屏（子集） | `antidad-splash.module` | 仅 `antidad-rewrite` 里的 App 开屏部分 | 9 | 只要开屏、不碰 B站脚本 |
-| 子集 | 知乎 | `antidad-zhihu.module` | 知乎的域名层（4 条）+ URL 层（8 条）全套 | 7 | 只想去知乎广告、解密面要最小 |
+| 子集 | 知乎 | `antidad-zhihu.module` | 知乎的域名层（9 条）+ URL 层（37 条：重写 9 / UA 1 / 正文 1 / 本地映射 14 / 脚本 12）全套 | 8 | 只想去知乎广告、解密面要最小 |
 
 **域名级模块的白名单只出现在含域名级黑名单的档里**（积分版 / 轻量版 / 严格版）。
 URL 级档位没有任何域名级 `REJECT`，白名单在那里没有放行对象 —— 注进去只会让两个模块出现
@@ -89,7 +89,7 @@ URL 级档位没有任何域名级 `REJECT`，白名单在那里没有放行对�
 > 轻量版注意：217heidai Lite 只有 **6,185 条**（「仅国内域名」），比旧 bm7 AdvertisingLite 的
 > 37,692 条小 6 倍，覆盖明显缩减；它不含关键词层。
 
-**三个 URL 级档位都需要 MITM**（`[URL Rewrite]` + `[Script]`），不打算开 HTTPS 解密就别装。
+**三个 URL 级档位都需要 MITM**（`[URL Rewrite]` + `[Body Rewrite]` + `[Map Local]` + `[Script]`），不打算开 HTTPS 解密就别装。
 它们不是三选三，而是 **`antidad-rewrite` = `splash` + `zhihu` + B站** —— 装了整合档就不需要另外两个。
 
 > **子集档为什么还留着**：解密面即开销。如果你不刷 B站，就没有理由为它解密 8 个域、
@@ -188,77 +188,79 @@ DOMAIN,exact.example.com     → DOMAIN,exact.example.com,DIRECT
 知乎的开屏广告、信息流 banner、相关推荐，走的都是**正经域名下的路径**，例如：
 
 ```
-https://api.zhihu.com/commercial_api/launch_v2?...      ← 开屏
-https://www.zhihu.com/commercial_api/banners_v3/mobile_banner
-https://api.zhihu.com/brand/question/123/card?...       ← 品牌卡片
+https://api.zhihu.com/commercial_api/launch_v2?...                      ← 开屏（Map Local 返回 {}）
+https://api.zhihu.com/commercial_api/banners_v3/app_topstory_banner     ← 首页顶部横幅
+https://www.zhihu.com/commercial_api/banners_v3/mobile_banner           ← 直接 reject
 ```
 
 HTTPS 把请求切成「域名 + 加密路径」两段，**域名级规则只看得到域名那一段**，所以 `antidad-full.module` 里那 33.2 万条域名规则在原理上就拦不到它们。要拦只能解密后按路径匹配 —— 这就是这一档存在的原因。
 
 顺带说明：自建库的域名集里含 "zhihu" 的只有 4 条，且**全是误匹配**（`.bozhihua.com`、`.sibozhihui-lc.com`、`.zhihu.xmcimg.com`、`.zhihuiduijian.com`），一条都不管用。
 
-### 规则为什么是「内联」而不是远程引用
+### 2026-12-15：知乎整套规则换成 fmz200（仍在维护）
 
-`sources.json` 里这两条源的 `kind` 都是 `INLINE` —— 规则**原文嵌在模块里**，不写 `RULE-SET,<url>`。
+blackmatrix7 的最后提交停在 2026-10-27（仓库 11-28 已归档），其知乎规则自 2025-06 没再变过，旧 `related-readings` 正则还把 `answers` 拼成了 `anwsers`（从未匹配上）。2026-12-15 把 `zhihu-*` 这一整套换成 **fmz200/wool_scripts**（GPL-3.0；`Shadowrocket/module/blockAds.srmodule` 头写 `#!date=2026-12-12 23:23:38`，`Scripts/zhihu/zhihu.js` 头写 `2026-01-19`）里**知乎段**的全部规则。
 
-理由就是本文第一节说的那件事：上游 blackmatrix7 会重组目录，本项目已经因为「模块引用上游文件被删」吃过一次亏（第三方知乎模块 404 静默死亡）。这套规则自 2025-06 未变更、总共 1.3 KB，内联进来可彻底消除 404 风险；代价是上游真更新时不会自动跟随，需要手动更新 `sources.json` 里的 `rules` 再重新构建。
+只摘知乎段 —— 没有把 fmz200 的 730+ App 整合模块装进来。现在知乎拆成 6 个源 + 1 个只给 verify 看的监控源：
 
-**`verify.py` 仍然每天盯着上游那个 `.sgmodule`** —— 条数下降超 15% 或字节缩水超 30% 会开 issue。看到 `zhihu-domain` / `zhihu-url` 报漂移，就是官方改了规则，需要人工同步一次。
+| 源 id | 条数 | 段 | 进哪些档 | 内容 |
+|---|---|---|---|---|
+| `zhihu-domain` | 9 | `[Rule]` | full / strict / zhihu | 6 `DOMAIN` + 2 `IP-CIDR` + 1 `IP-CIDR6`，连接层 `REJECT`，**不需要解密** |
+| `zhihu-url` | 9 | `[URL Rewrite]` | rewrite / zhihu | 8 条 `- reject` + 1 条 `link.zhihu.com/?target=` 的 `302` 解包 |
+| `zhihu-user-agent` | 1 | `[Rule]` | rewrite / zhihu | `USER-AGENT,"AVOS*",REJECT` |
+| `zhihu-body` | 1 | `[Body Rewrite]` | rewrite / zhihu | 搜索页 `recommend_queries` → `{}` |
+| `zhihu-map-local` | 14 | `[Map Local]` | rewrite / zhihu | 广告接口直接返回 `{}`（`data-type=text`） |
+| `zhihu-script` | 12 | `[Script]` | rewrite / zhihu | `type=http-response`，全部调用自持的 `js/zhihu.js` |
+| `zhihu-upstream` | 3,288 | — | **不进任何档** | 只给 `verify.py` 盯 fmz200 整个 blockAds.srmodule 的漂移 |
 
-### 2026-09-28：按「层」拆成两个源
+**段从 3 种扩到 5 种**：`scripts/build.py` 原先只认 `Rule` / `URL Rewrite` / `Script`，本轮加了 `Body Rewrite` 与 `Map Local`；`check_mitm.py` 与 `audit_layers.py` 也同步认识这两个段（`Body Rewrite` 取类型后的第一个 token，`Map Local` 取行首正则）。新增的 4 个源同时进 `antidad-rewrite` 与 `antidad-zhihu`，子集断言（每条都必须在父档存在）照旧通过。
 
-原来是一条 `zhihu-inline`（13 条混在一起），现在拆开：
+`INLINE` + `verify: local` 的做法没变：规则**原文嵌在模块里**，`verify.py` 用「条数 == rules 数组长度」做本地自洽。上游漂移由单独的 `zhihu-upstream` 看（统计整个 fmz200 文件，阈值仍是条数降 15% / 字节降 30%）；它报漂移只说明 fmz200 更新了，不代表知乎段一定变了 —— 真要看知乎段得人工比对上游。
 
-| 源 | 条数 | 归到哪个模块 | 为什么 |
-|---|---|---|---|
-| `zhihu-domain` | 4 | `antidad-full` / `strict` / `zhihu` | `DOMAIN` ×2 + `IP-CIDR` ×2，是**连接层 REJECT**，根本不需要解密 —— 是域名级模块的活 |
-| `zhihu-url` | 8 | `antidad-rewrite` / `zhihu` | 7 条 `URL-REGEX` + 1 条 `USER-AGENT`，**必须解密才生效** |
+**和旧版 bm7 的差异**（换的是内容，不是换皮）：
 
-拆的理由有两个，都是「谁该干什么」的问题：
-
-1. 把那 4 条留在 URL 级模块里，等于让一个「纯 URL 层」的模块干连接层的活 ——
-   而且**只装 `antidad-rewrite`、不装 `antidad-full` 的人会漏拦这 4 条**。
-2. `USER-AGENT` 反过来不能挪去域名级模块：**HTTPS 下 UA 在密文里，不开解密读不到**，
-   挪过去就是永远失效。它的归类依据是「需不需要解密」，不是「长得像不像域名规则」。
-
-另外删掉了原第 5 条 `DOMAIN,appcloud2.in.zhihu.com,REJECT` —— 实测该域**已经躺在
-blackmatrix7 Advertising 域名集里**（anti-AD 亦有），域名级模块早已整域 REJECT，
-留着就是两个模块之间的死代码。
+- 域名层从 4 条变 9 条（6 `DOMAIN` + 2 `IP-CIDR` + 1 `IP-CIDR6`）。多了 `appcloud.zhihu.com`、`appcloud2.in.zhihu.com`、`crash2.zhihu.com`、`zxid-m.mobileservice.cn` 和 `103.41.167.237`；旧 bm7 的 `REJECT-DROP` 按 fmz200 改成 `REJECT,no-resolve`。
+- 旧 bm7 用 103.41.167.226/234/235/236 四个 IP 当 URL 规则目标并写进 `[MITM]`；**新规则不再解密任何 IP**，那四个 IP 也不再出现在规则里。
+- 旧的两条 `URL-REGEX`（`brand/question/%d/card`、`explore/entry/tips`）fmz200 不提供，已随 bm7 一起退役。
+- 新增 **1 条 Body Rewrite + 14 条 Map Local + 12 条 Script**，这三段都是解密后才起作用的 URL 层。
+- `USER-AGENT` 这条保留（fmz200 原文写作 `USER-AGENT,"AVOS*",REJECT`，带引号）。
+- `appcloud2.in.zhihu.com` 虽被 anti-AD / Cats 域名集覆盖，fmz200 原文有、本轮保留在 `zhihu-domain`（整合版里是冗余但无害）。
 
 ### 解密范围（`[MITM]`）
 
 ```
-hostname = %APPEND% api.zhihu.com,www.zhihu.com,zhuanlan.zhihu.com,103.41.167.226,103.41.167.234,103.41.167.235,103.41.167.236
+hostname = %APPEND% api.zhihu.com,www.zhihu.com,link.zhihu.com,zhstatic.zhihu.com,zhuanlan.zhihu.com,appcloud2.zhihu.com,page-info.zhihu.com,m-cloud.zhihu.com
 ```
 
-- `%APPEND%` 表示**追加**，不会覆盖其它模块或配置里已声明的解密域名
-- 三个域名对应规则里的 `api.zhihu.com` / `www.zhihu.com` / `zhuanlan.zhihu.com`
-- 四个 IP 是官方规则特意列的 —— 知乎有**走 IP 直连的广告接口**，只按域名解密会漏
-
-> 官方配套的 `ZhihuAds_MITM.sgmodule` 只声明了 `api.zhihu.com` 和 `zhuanlan.zhihu.com`，**漏了 `www.zhihu.com`**，而规则里 3 条用到了它。本模块已补上。
+- 8 个域名：fmz200 注释里的 6 个（api / www / appcloud2 / m-cloud / zhuanlan / link）+ `zhstatic`（`zhstatic.zhihu.com/brand-ad` 这条 URL Rewrite 的目标）+ `page-info`（脚本 pattern `^https://(?:api|page-info)...` 的另一个分支）。
+- `%APPEND%` 表示**追加**，不会覆盖其它模块或配置里已声明的解密域名。
+- 知乎这一档从旧的 7 个目标（3 域 + 4 IP）变成 8 个域。注意 `zhstatic.zhihu.com` 是静态资源域，声明后它的所有请求都解密（`%APPEND%` 不支持按路径）—— 这是那条 URL Rewrite 必须的代价。
 
 ### 装它的前提与代价
 
-**13 条规则里，4 条不需要解密就生效、9 条必须解密**（前者已挪进域名级模块）：
+**46 条规则里，9 条连接层不需要解密，37 条 URL 层必须解密：**
 
 | 规则类型 | 条数 | 需要 MITM？ | 在哪 | 拦什么 |
 |---|---|---|---|---|
-| `DOMAIN` | 2 | ❌ 不需要 | `antidad-full` | `mqtt.zhihu.com`、`sugar.zhihu.com` |
-| `IP-CIDR` | 2 | ❌ 不需要 | `antidad-full` | 知乎广告服务器的 IP + IPv6 |
-| `URL-REGEX` | 7 | ✅ **需要** | 本模块 | 开屏 `launch_v2`、banner、品牌卡片、相关推荐 |
+| `DOMAIN` | 6 | ❌ 不需要 | `antidad-full` / `strict` / `zhihu` | appcloud / appcloud2.in / mqtt / sugar / crash2 / zxid-m.mobileservice.cn |
+| `IP-CIDR` | 2 | ❌ 不需要 | 同上 | `118.89.204.198`、`103.41.167.237` |
+| `IP-CIDR6` | 1 | ❌ 不需要 | 同上 | `2402:4e00:1200:ed00:0:9089:6dac:96b6/128` |
+| `URL Rewrite` | 9 | ✅ **需要** | 本模块 | 开屏热榜、横幅、相关阅读、MCN 链接卡等 8 条 reject + 1 条 302 解包 |
 | `USER-AGENT` | 1 | ✅ **需要** | 本模块 | `AVOS*`（知乎系的旧 UA）|
-
-开屏广告和 banner 都在那 7 条里 —— **不开解密，核心收益拿不到**。
+| `Body Rewrite` | 1 | ✅ **需要** | 本模块 | 搜索页 `recommend_queries` 清空 |
+| `Map Local` | 14 | ✅ **需要** | 本模块 | 14 个广告接口返回 `{}` |
+| `Script` | 12 | ✅ **需要** | 本模块 | 首页信息流 / 热榜 / 回答详情 / 评论 / 会员页 / 配置等，`js/zhihu.js` |
 
 | 项 | 要求 |
 |---|---|
 | HTTPS 解密 | **必须开**（设置 → HTTPS 解密） |
 | 根证书 | **必须已安装并信任**（设置 → 通用 → 关于本机 → 证书信任设置）|
 | 全局路由 | 必须是「配置」 |
-| 代价 | 4 个 IP + 3 个域名进入解密范围；开了 MITM 后其它模块的 `URL-REGEX` 规则也随之生效 |
+| 小火箭版本 | `[Body Rewrite]` / `[Map Local]` 是较新版本才有的段；模块内 Map Local 的解析问题在 **2.2.69（2025-06-30）** 修复。低于该版本时这 14 条可能不生效（其它规则照旧） |
+| 代价 | 8 个域名进解密范围（旧版是 3 域 + 4 IP）；12 条 `requires-body=true` 的脚本 + 1 条 Body Rewrite 都要读响应正文 |
 | 收益 | **只有知乎一家**。其他 App 内广告要另装对应模块 |
 
-如果只想解决知乎而且不想扩大解密面：本模块的 `[MITM]` 只声明这 7 个目标，是能达到的最小范围。
+如果只想解决知乎而且不想扩大解密面：本模块的 `[MITM]` 只声明这 8 个域名 —— 没有 IP、没有 CDN 通配符，仍是「够用就好」的最小范围。
 
 ---
 
@@ -273,17 +275,21 @@ hostname = %APPEND% api.zhihu.com,www.zhihu.com,zhuanlan.zhihu.com,103.41.167.22
 |---|---|---|---|
 | App 开屏 | 9 | `[URL Rewrite]` | 闲鱼 / 高德地图 / 百度地图 / 京东 / 美团 / 拼多多 / 小红书 的开屏接口 |
 | B站 URL 重写 | 10 | `[URL Rewrite]` | 开屏 / 搜索默认词 / 首页活动 / 会员购物料 / 播放页小卡片 / 相关推荐 / 大家都在搜 / 动态话题 / 漫画页 |
-| 知乎 URL 层 | 8 | `[Rule]` | 7 条 `URL-REGEX` + 1 条 `USER-AGENT`（来自 blackmatrix7 官方 ZhihuAds） |
+| 知乎 URL 重写 | 9 | `[URL Rewrite]` | 开屏 / 热榜 / 顶部横幅 / 相关阅读 / MCN 链接卡 / 会员页等；含 1 条 `link.zhihu.com` 302 解包 |
+| 知乎 响应正文重写 | 1 | `[Body Rewrite]` | 搜索页 `recommend_query/v2` 的 `recommend_queries` → `{}` |
+| 知乎 本地映射 | 14 | `[Map Local]` | 广告相关接口直接返回 `{}` |
+| 知乎 USER-AGENT | 1 | `[Rule]` | `USER-AGENT,"AVOS*",REJECT` |
+| 知乎 脚本 | 12 | `[Script]` | 首页信息流 / 热榜 / 回答详情 / 评论 / 搜索 / 会员页 / 服务器配置，统一调用 `js/zhihu.js` |
 | B站 脚本 | 9 | `[Script]` | 观影页 / 开屏预加载 / 热搜发现 / 推荐流 / 追番 / 直播 / 动态 / Proto / 动态广告 |
 | 微信公众号 脚本 | 1 | `[Script]` | 文章底部广告（`mp/getappmsgad`） |
 
-`[Rule]` 段只有 8 行 —— 全是**必须解密才生效**的规则（`URL-REGEX` 与 `USER-AGENT`）。
-域名层的那 4 条（`mqtt` / `sugar` 域名 + 2 个腾讯云 IP）已移到 `antidad-full`。
+`[Rule]` 段只有 1 行 —— 必须解密才生效的 `USER-AGENT`。
+域名层那 9 条（fmz200 的 6 域名 + 2 IPv4 + 1 IPv6）在 `antidad-full` / `antidad-strict`，不在本模块。
 
 **为什么要合并**：装三个模块时，解密面是三者之和，而且**你看不见它**。
 合成一个模块后，`[MITM]` 是一份可审计的名单，`check_mitm.py` 也能一次校验到位。
 
-### 解密目标 25 个
+### 解密目标 26 个
 
 ```
 App开屏(9)   acs.m.taobao.com  m*.amap.com  newclient.map.baidu.com
@@ -294,8 +300,9 @@ B站(8)       app.bilibili.com  api.bilibili.com  api.biliapi.net  api.biliapi.c
              api.bilibili.net  api.vc.bilibili.com  api.live.bilibili.com
              manga.bilibili.com          - 排除：-*cdn*.biliapi.net  -*tracker*.biliapi.net
 
-知乎(7)      api.zhihu.com  www.zhihu.com  zhuanlan.zhihu.com
-             103.41.167.226 / .234 / .235 / .236
+知乎(8)      api.zhihu.com  www.zhihu.com  zhuanlan.zhihu.com
+             link.zhihu.com  zhstatic.zhihu.com  appcloud2.zhihu.com
+             page-info.zhihu.com  m-cloud.zhihu.com
 
 微信(1)      mp.weixin.qq.com
 ```
@@ -326,7 +333,7 @@ B站(8)       app.bilibili.com  api.bilibili.com  api.biliapi.net  api.biliapi.c
 
 | 项 | NoAd | 本模块 |
 |---|---|---|
-| 解密目标 | 153 | **25** |
+| 解密目标 | 153 | **26** |
 | 其中高流量 CDN | 6+ 个通配符 | **0** |
 | 开屏广告 | 拦 | 拦（7 个 App） |
 | 知乎 / B站 / 公众号 | 部分 | 拦 |
@@ -356,8 +363,8 @@ B站(8)       app.bilibili.com  api.bilibili.com  api.biliapi.net  api.biliapi.c
 
 **换句话说：不需要跟着上游更新。**
 
-**`[Script]` 也一样自持**：脚本 JS 有 27~107 KB，没法内联进模块，所以 `script-path` 本来只能指向别人的仓库 ——
-上游删文件就静默失效。现在三个 B站脚本都收进了 `js/`，`script-path` 指自家 jsDelivr，这条风险已消除。
+**`[Script]` 也一样自持**：脚本 JS 有 7~107 KB，没法内联进模块，所以 `script-path` 本来只能指向别人的仓库 ——
+上游删文件就静默失效。现在 3 个 B站脚本 + 1 个知乎脚本（`js/zhihu.js`）都收进了 `js/`，`script-path` 指自家 jsDelivr，这条风险已消除。
 详见下方 [`js/` 一节](#js--为什么不直接引用别人的脚本)。
 
 ### 被剔除的东西（有意为之）
@@ -376,7 +383,7 @@ B站上游 `biliad.module` 里还有这些，**本模块不收**，因为它们�
 
 ### 子集档：`antidad-splash` / `antidad-zhihu`
 
-两者都是本模块的**真子集**（分别只含开屏 9 条 / 知乎 13 条），**不要与本模块同时装**。
+两者都是本模块的**真子集**（开屏只含 9 条；知乎含域名层 9 条 + URL 层 37 条 = 46 条，其中域名层在 `antidad-full` 里），**不要与本模块同时装**。
 
 留着它们的理由：**解密面即开销**。不刷 B站，就没必要为它解密 8 个域、
 更没必要承担 9 条 `requires-body=1` 脚本。子集档是「按需缩小解密面」的出口。
@@ -431,8 +438,8 @@ B站上游 `biliad.module` 里还有这些，**本模块不收**，因为它们�
 | 白名单只允许出现在含域名级黑名单的档里 | 两个模块出现**逐字重复的 3 行白名单**（原来就有） |
 | 子集档的每条规则都必须在父档里存在 | `splash` / `zhihu` 悄悄跑偏、和父档不一致 |
 
-域名层 = `DOMAIN` / `DOMAIN-SUFFIX` / `DOMAIN-KEYWORD` / `IP-CIDR` / `RULE-SET` / `DOMAIN-SET`；
-URL 层 = `URL-REGEX` 行、`[URL Rewrite]` 段、`[Script]` 段、`[MITM]` 段。
+域名层 = `DOMAIN` / `DOMAIN-SUFFIX` / `DOMAIN-KEYWORD` / `IP-CIDR` / `IP-CIDR6` / `RULE-SET` / `DOMAIN-SET`；
+URL 层 = `URL-REGEX` 行、`[URL Rewrite]` 段、`[Body Rewrite]` 段、`[Map Local]` 段、`[Script]` 段、`[MITM]` 段。
 两边的分界不看规则「长得像什么」，看**需不需要 HTTPS 解密** ——
 这就是为什么 `USER-AGENT`（HTTPS 下 UA 在密文里）算 URL 层，而 `IP-CIDR` 算域名层。
 
@@ -454,18 +461,25 @@ URL 层 = `URL-REGEX` 行、`[URL Rewrite]` 段、`[Script]` 段、`[MITM]` 段�
 | `js/bilibili_json.js` | `deezertidal/private` | 2022-11-08 | 上游已整目录清空 + 重写历史，靠 GitHub 代码搜索从镜像找回（5 个内容一致的副本）|
 | `js/bilibili-proto.js` | `app2smile/rules`（MIT）| 2024-11-02 | 文件近 2 年未变，仓库仍活跃 |
 | `js/bilibili_dynamic.js` | `yjqiang/surge_scripts`（未声明许可证）| 2023-10-02 | ⚠️ 上游近 3 年未更新，B站改接口时它会先失效 |
+| `js/zhihu.js` | `fmz200/wool_scripts`（GPL-3.0）| 2026-01-19 | 知乎 12 条脚本共用；与上游只差 1 处 bug 修复（`market_card` 分支 `item` → `i`，见下） |
 
-**收进来的脚本不需要跟随上游更新** —— 除非 B 站改了对应接口，否则无需改动。
+**收进来的脚本不需要跟随上游更新** —— 除非 B站 / 知乎改了对应接口，否则无需改动。
 来源、作者、commit、镜像 sha256 都写在文件头的注释块里，`sources.json` 的 `vendored`
 字段另外登记了 `file_bytes` / `file_sha256_16`，由 `verify.py` 的 `check_vendored()` 校验。
 
 ⚠️ **`js/` 里的文件不要删、不要改**。自持副本是「静默死亡」的终极解法，但它一旦被误删，
 规则会以完全相同的方式失效 —— 而且**不会再有任何上游信号可依赖**。所以校验逻辑盯的是自己。
 
-安全体检（2026-09-28，三个脚本逐项过）：无 `eval` / `new Function` / 远程代码加载；
+安全体检（2026-09-28 三个 B站脚本、2026-12-15 知乎脚本逐项过）：无 `eval` / `new Function` / 远程代码加载；
 不读取任何凭据（无 keychain / cookie / token 访问）；无对外网络请求。
 `bilibili-proto.js` 里唯一一处 `require()` 位于 text-decoder polyfill 内、被
 `typeof module && module.exports` 守卫 —— 小火箭运行时没有 `module` 对象，该分支不会执行。
+
+**`js/zhihu.js` 与上游不是逐字节一致**：上游 `topstory/recommend` 的 `market_card` 分支里
+`getUrlParamValue(item.fields.header.url, "videoID")` 的 `item` 在箭头函数作用域里没有定义（参数叫 `i`），
+命中就抛 `ReferenceError`、脚本中断、`$done` 不被调用，整条推荐流可能拿不到内容。
+本仓库把这 1 处 `item` 改为 `i`（其余字节一致，`body_sha256_16` 见 `sources.json`）。
+这是自持副本带来的唯一一处主动改动，已在文件头注明；上游若自行修复，重新对齐即可。
 
 剩下的远程依赖只有规则集（anti-AD / 217heidai / Cats-Team 的 `DOMAIN-SET` 与 Cats-Team 的 `RULE-SET`）和
 微信公众号那一条脚本（`NobyDa/Script` 的 `Wechat.js`），`verify.py` 每天盯活。
@@ -510,7 +524,7 @@ A：代价大于收益。存进来约 16 MB（三源并集），Git 会随每日
 
 A：刻意克制。那类规则要覆盖 100+ App，通常意味着 MITM 名单扩大到 150～240 个域名、外加十几条第三方 JavaScript 脚本 —— 而**模块里的脚本能看到被解密的流量**。收益与风险不成比例。
 
-知乎这一档是个例外，理由充分：官方 `ZhihuAds` 是**纯规则、零脚本**（13 条，其中 7 条 URL 正则），解密范围只有 7 个目标，是「最小可行 MITM」。其他 App 请单独装经过审查的现成模块，并按需逐个评估。
+知乎这一档是个例外：2026-12-15 换成 fmz200 后，它是「9 条 URL 重写 + 1 条正文重写 + 14 条本地映射 + 12 条脚本」的完整方案，解密目标是 8 个域名 —— 仍比通用模块的 150~240 个少一个量级，且只针对知乎一家。代价也如实说：多了 12 条 `requires-body=true` 的脚本，且需要较新的小火箭（模块内 Map Local 自 2.2.69 才可靠）。其他 App 请单独装经过审查的现成模块，并按需逐个评估。
 
 **Q：为什么用 jsDelivr 而不是 raw.githubusercontent.com？**
 
@@ -527,11 +541,11 @@ A：实测 `raw.githubusercontent.com` 在本机**间歇性不通**（同一次�
 5. **不要一次性装完所有反广告模块**。模块间规则会叠加，出问题难定位。一个档位一个档位来。
 6. 家里如果有 AdGuard Home 之类的 DNS 层拦截，**家庭 Wi-Fi 下已经覆盖大部分广告域名**。本模块的真正价值在**蜂窝数据和外部 Wi-Fi** 场景。
 7. **上游规则集是「混合类型」的，引用它等于把 URL 层规则塞进域名级模块**。`blackmatrix7 Advertising.list` 781 行 = 278 `DOMAIN-KEYWORD` + 489 `IP-CIDR` + **14 `URL-REGEX`**，上游自己的 DESCRIPTION 就写着「分流规则中含有 URL-REGEX 类型，建议搭配 MITM 使用」。这 14 条在本项目里**全是死代码**：10 条的落点域早就躺在域名集里被整域 REJECT，剩下 4 条（`ad\d.sina.com`、`app.58.com/api/log/`、`cdn-1rtb.caiyunapp.com/creative/`、`/\d+/sign_d`）因为本模块从不解密那些 host 而永不生效。但「不生效」是靠**外部条件**维持的 —— 谁装一次 bm7 的 `Advertising_MITM.conf`（200+ host）它们就活了。已于 2026-09-28 在**构建时剔除**（`inline_filtered`），见第 23 条。
-8. **上游删路径 → 模块 404 静默死亡**。第三方模块如果引用了 `raw.githubusercontent.com` 或 jsDelivr 的具体文件路径，上游一旦搬目录，模块不会报错，只是**一条规则都不生效**，而 MITM 解密照旧消耗电量。判断方法：把模块里引用的每个 URL 单独 curl 一次看是不是 404。本仓库因此把知乎那 13 条**内联**进模块（拆成 `zhihu-domain` 4 条 + `zhihu-url` 8 条）。
+8. **上游删路径 → 模块 404 静默死亡**。第三方模块如果引用了 `raw.githubusercontent.com` 或 jsDelivr 的具体文件路径，上游一旦搬目录，模块不会报错，只是**一条规则都不生效**，而 MITM 解密照旧消耗电量。判断方法：把模块里引用的每个 URL 单独 curl 一次看是不是 404。本仓库因此把知乎那套规则**内联**进模块（2026-12-15 换成 fmz200 后拆成 6 个源；脚本自持到 `js/zhihu.js`）。
 9. **开了 MITM 就必须同时开「HTTPS 解密」并信任根证书**，缺一不可（iOS 还要在「关于本机 → 证书信任设置」手动打开）。三项里缺任何一项，`URL-REGEX` 规则都静默失效。
 10. **不要把证书固定的域名放进 `[MITM]`**（银行、支付、证券类）。解密失败会让那些 App **直接连不上网**，比不拦广告糟得多。
 11. **`^https?://...` 形态的规则属于 `[URL Rewrite]` 段**，写进 `[Rule]` 段是非法语法（小火箭不会报错，只是不生效）。本仓库用 `sources.json` 的 `section` 字段区分，渲染时自动落到正确的段。
-12. **`[MITM]` 漏声明 = 规则静默失效**。规则里出现 `\d`、`\w`、`(a|b)` 交替写法时，肉眼核对极易漏（例如 `m\d\.amap\.com` 必须在 `[MITM]` 写 `m*.amap.com`，`api.(bilibili|biliapi).(com|net)` 必须展开成 4 条）。用 `scripts/check_mitm.py` 自查，已接入 CI。
+12. **`[MITM]` 漏声明 = 规则静默失效**。规则里出现 `\d`、`\w`、`(a|b)` 交替写法时，肉眼核对极易漏（例如 `m\d\.amap\.com` 必须在 `[MITM]` 写 `m*.amap.com`，`api.(bilibili|biliapi).(com|net)` 必须展开成 4 条）。用 `scripts/check_mitm.py` 自查，已接入 CI。2026-12-15 起它也检查 `[Body Rewrite]` 与 `[Map Local]` 段的目标，并修了 `(?:a|b)` 非捕获组被展开成 `0:api...` 假域名的 bug。
 13. **判断第三方模块"粗放"还是"精细"，看它的 `[MITM]` 有没有 `-` 排除项**。`-` 前缀表示排除，精细的模块会主动排除高流量 CDN（如 `biliad` 的 `-*cdn*.biliapi.net`）。**没有任何 `-` 排除项的通用模块，会把图片/视频 CDN 一并解密 —— 这是"一开就发热"的主因**，不是规则条数。
 14. **MITM 只对"实际访问的域"解密**。声明了 153 个域不等于产生 153 份开销；砍掉你根本不会访问的域省不了电。省电只能靠**砍掉你频繁访问的高流量域**。
 15. **规则写错段 = 静默失效**。三种段的语法互不通用：`[Rule]` 收 `DOMAIN,` / `URL-REGEX,` / `RULE-SET,`…；`[URL Rewrite]` 收 `^正则 target`；`[Script]` 收 `名字=type=...,pattern=...,script-path=...`。把 URL 重写规则塞进 `[Rule]`，小火箭**不报错，只是整批忽略**。本仓库用 `sources.json` 的 `section` 字段路由，`build.py` 分段渲染。
@@ -646,8 +660,22 @@ A：实测 `raw.githubusercontent.com` 在本机**间歇性不通**（同一次�
     `sources.json`：`bm-domain` → `ad-domain`、`bm-keyword-ip` → `ad-keyword`、
     `bm-lite-domain` → `ad-lite-domain`，新增 `ad-cats-domain`，删掉无对象的 `bm-lite`。
     `verify.py --update-baseline` 已把新源实测写回 `sources.json`（`measured_at = 2026-12-15`）。
-    **未换的**：`zhihu-domain` / `zhihu-url` 仍是 blackmatrix7 的内联规则（那是内联内容、不是远程引用，
-    bm7 归档不影响；哪天要换成官方新仓再单独议）。
+    **知乎同日也换了**（见第六节）：整套 `zhihu-*` 从 bm7 内联换成 fmz200/wool_scripts 内联 + 自持 `js/zhihu.js`；
+    新增 `zhihu-user-agent` / `zhihu-body` / `zhihu-map-local` / `zhihu-script` / `zhihu-upstream`。
+31. **⭐ 2026-12-15：知乎整套换源到 fmz200（bm7 的知乎规则冻结在 2025-06）**。
+    用户要求「直接改原有模块、手机端不用改任何配置」，所以没开新模块、没改 URL、没改档位名：
+    只是把 `zhihu-*` 源的 `rules` / `section` / `mitm` 换掉，再重建 `antidad-rewrite` 与 `antidad-zhihu`。
+    - 为什么换：bm7 归档；旧 `related-readings` 正则把 `answers` 拼成 `anwsers`，从未生效。
+    - 范围：只取 fmz200 `blockAds.srmodule` 的**知乎段**（6 个源 + 1 个 verify-only 的 `zhihu-upstream`），
+      不把 730+ App 搬进来。源码 GPL-3.0，规则 / 脚本头部已注明来源与许可。
+    - `build.py` / `check_mitm.py` / `audit_layers.py` 同步从 3 段扩到 **5 段**（新增 `Body Rewrite` / `Map Local`）；
+      `check_mitm.py` 的 `expand()` 修了非捕获组 `(?:a|b)` 展开成 `0:...` 假域名的老 bug。
+    - `js/zhihu.js` 自持（GPL-3.0）；与上游只差 **1 处 bug 修复**：`market_card` 分支 `item` → `i`，
+      否则命中该分支会 `ReferenceError`、整条推荐流拿不到内容。已在文件头写明。
+    - 解密目标：`antidad-rewrite` 从 25 → **26**（新增 5 个知乎域名、删掉 4 个旧 IP）；
+      `antidad-zhihu` 从 7 → **8**（8 个知乎域名，无 IP）。
+    - 没带过来的：bm7 的 `brand/question/%d/card`、`explore/entry/tips` 两条 URL 规则（fmz200 没有）。
+    - 子集关系、模块链接、安装方式全不变 —— 手机端只需「更新模块」。
 
 ---
 
@@ -663,8 +691,13 @@ A：实测 `raw.githubusercontent.com` 在本机**间歇性不通**（同一次�
 | Cats-Team AdRules（关键词 + 通配符） | 从 `adrules-surge.conf` **剔除 226,314 条 DOMAIN-SUFFIX 后内联 436 条**（23 关键词 + 413 通配符） | 226,750 | 7.9 MB | 同上 |
 | 217heidai AdBlock Lite（`adblocksurgelite.list`） | DOMAIN-SET | 6,185 | 130 KB | [217heidai/adblockfilters](https://github.com/217heidai/adblockfilters)（`dist` 分支） |
 | LOWERTOP AntiAD（仅严格档） | RULE-SET | 205 | 8.3 KB | [LOWERTOP/Shadowrocket-First](https://github.com/LOWERTOP/Shadowrocket-First) |
-| 知乎 域名/IP 层（整合版 / 严格版 / 知乎补丁） | **INLINE** | 4 | 260 B | blackmatrix7 `rewrite/.../ZhihuAssistantPlus/zhihu_plus.sgmodule` |
-| 知乎 URL 层（重写整合 / 知乎补丁） | **INLINE** | 8 | 1.0 KB | 同上 |
+| 知乎 域名/IP 层（整合版 / 严格版 / 知乎补丁） | **INLINE** | 9 | 353 B | fmz200 `Shadowrocket/module/blockAds.srmodule` |
+| 知乎 URL 重写（重写整合 / 知乎补丁） | **INLINE** | 9 | 671 B | 同上 |
+| 知乎 USER-AGENT（重写整合 / 知乎补丁） | **INLINE** | 1 | 25 B | 同上 |
+| 知乎 响应正文重写（重写整合 / 知乎补丁） | **INLINE** | 1 | 121 B | 同上 |
+| 知乎 本地映射（重写整合 / 知乎补丁） | **INLINE** | 14 | 1.9 KB | 同上 |
+| 知乎 响应脚本（重写整合 / 知乎补丁） | **INLINE** | 12 | 3.0 KB | 同上（脚本 `js/zhihu.js` 自持） |
+| 知乎 上游监控（**不进模块**） | — | 3,288 | 449 KB | 同上（整个 blockAds.srmodule，只给 verify 看漂移） |
 | App 开屏广告（仅开屏补丁） | **INLINE** | 9 | 803 B | [deezertidal/shadowrocket-rules](https://github.com/deezertidal/shadowrocket-rules) `AdBlock.module` |
 
 > bm7 的旧基线（Advertising 域名集 283,435 / 关键词+IP 781 / AdvertisingLite 37,692 / 376）已经从 `sources.json` 移除，
@@ -675,11 +708,11 @@ A：实测 `raw.githubusercontent.com` 在本机**间歇性不通**（同一次�
 
 规则内容归各上游作者所有，本仓库只做编排、白名单和校验。
 
-> ⚠️ 关于知乎那套规则的现状：blackmatrix7 官方**现存**的知乎模块是
-> `rewrite/Shadowrocket/ZhihuAssistant/ZhihuAssistantPlus/zhihu_plus.sgmodule`（即本仓库内联的来源）。
-> 而社区里流传的 `script/zhihu/zhihu_plus.js` 路径**已被作者删除**（现为 404），
-> `deezertidal/shadowrocket-rules` 的知乎模块至今仍引用那条死链 —— 装它等于纯耗电、
-> 零收益，且小火箭不会报错。本仓库内联规则即是为了让这件事不可能再发生在本项目上。
+> ⚠️ 关于知乎规则的现状（2026-12-15 起）：来源是 **fmz200/wool_scripts**（GPL-3.0）
+> `Shadowrocket/module/blockAds.srmodule` 里的**知乎段**（6 个源）+ 自持 `js/zhihu.js`（12 条脚本引用它）。
+> fmz200 的知乎段是 730+ App 大模块的一部分，本项目只摘知乎段内联（不引用整包），并由 `zhihu-upstream`
+> 每天盯整个文件的漂移。旧来源 blackmatrix7 的 `zhihu_plus.sgmodule` 自 2025-06 冻结、仓库 11-28 归档，
+> 旧的 `script/zhihu/zhihu_plus.js` 仍为 404 —— 这段历史正是本仓库把规则内联 / 脚本自持的原因。
 
 ---
 

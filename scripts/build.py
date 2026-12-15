@@ -20,10 +20,12 @@
   2. 白名单必须排在最前（规则自上而下、命中即停）。
   3. 引用类型不能写错：域名集必须 DOMAIN-SET，关键词/IP 集必须 RULE-SET。
   4. **段的划分由 sources.json 的 `section` 字段决定**，不做分段路由 = 规则落错段 =
-     非法语法 = 静默失效（小火箭不报错）。三种段的语法各不相同：
-       · 缺省 "Rule"      —— 普通规则 / 规则集引用 / `URL-REGEX,` 行
-       · "URL Rewrite"    —— `^正则 target` 形态
-       · "Script"         —— `名字=type=...,pattern=...,script-path=...`
+     非法语法 = 静默失效（小火箭不报错）。五种段的语法各不相同：
+       · 缺省 "Rule"        —— 普通规则 / 规则集引用 / `URL-REGEX,` 行
+       · "URL Rewrite"      —— `^正则 target` 形态
+       · "Body Rewrite"     —— `http-response 正则 替换式`（jq 变体同理）
+       · "Map Local"        —— `^正则 data-type=text data="..." header="..."`
+       · "Script"           —— `名字=type=...,pattern=...,script-path=...`
   5. kind=INLINE 的源把规则**原文内联**进模块，不远程引用 —— 用于「上游会重组目录」
      的场景（本项目亲历过一次模块引用 404 静默死亡）。INLINE 源可带 mitm 字段，
      渲染时在文末生成 [MITM] hostname = %APPEND% 段（追加，不覆盖别人的声明）。
@@ -81,12 +83,12 @@ PROFILES = [
         # ★ 主力档：把「所有 URL 级去广告」整合进一个模块。
         # 合并的意义不是省事，而是**把散落的 %APPEND% 解密声明收拢成一份可审计的名单**：
         # 装三个模块时，解密面是三者之和且看不见；合成一个模块后，
-        # 25 个目标一眼可数，check_mitm.py 也能一次校验到位。
+        # 26 个目标一眼可数，check_mitm.py 也能一次校验到位。
         #
-        # 内容 = App 开屏（自建）+ 知乎 URL 层（blackmatrix7 内联）+ B站（biliad 去广告部分）+ 微信公众号。
+        # 内容 = App 开屏（自建）+ 知乎 URL 层（fmz200 内联，含重写/正文/本地映射/脚本）+ B站（biliad 去广告部分）+ 微信公众号。
         # B站已剔除 4K 画质解锁 / 皮肤 / 标签页 / 我的页面 / CC字幕 / 屏蔽IP / SIM地区 等非去广告项。
         #
-        # ⚠️ 本模块**不含任何域名级规则**（也不含白名单）—— 那 4 条知乎域名/IP 规则
+        # ⚠️ 本模块**不含任何域名级规则**（也不含白名单）—— 知乎的 9 条域名/IP 规则
         #    已移到 antidad-full / antidad-strict 的 zhihu-domain 源里。
         #    理由：它们是连接层 REJECT，与是否需要解密无关；留在本模块等于让
         #    「URL 级模块」去干域名级的活，且只装本模块的人会漏拦。
@@ -96,7 +98,8 @@ PROFILES = [
         "name": "反广告 · 重写整合",
         "desc": "App开屏 + 知乎 + B站 + 微信公众号 去广告 · {mitm} 个解密目标 · "
                 "纯 URL 层、不含域名级规则 · ⚠️ 必须开 HTTPS 解密",
-        "sources": ["app-splash", "bili-rewrite", "zhihu-url", "bili-script", "wechat-script"],
+        "sources": ["app-splash", "bili-rewrite", "zhihu-url", "bili-script", "wechat-script",
+                    "zhihu-user-agent", "zhihu-body", "zhihu-map-local", "zhihu-script"],
         # Qure 图标库里 AdWhite 与前三档的 Advertising、补丁档的 AdBlack 区分开。
         "icon": "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/AdWhite.png",
     },
@@ -106,13 +109,14 @@ PROFILES = [
         # 所以单独成文件，不愿意开解密的人可以不装。
         # （已被「反广告 · 重写整合」包含；此档保留给「只想去知乎广告、解密面要最小」的场景。）
         #
-        # 域名层那 4 条（mqtt/sugar 域名 + 2 个腾讯云 IP）一并带上，且不需要解密 ——
-        # 否则只装这个补丁的人会漏掉这 4 条。
+        # 域名层那 9 条（6 域名 + 2 IPv4 + 1 IPv6）一并带上，且不需要解密 ——
+        # 否则只装这个补丁的人会漏掉这 9 条。
         "file": "antidad-zhihu.module",
         "name": "反广告 · 知乎补丁",
-        "desc": "知乎广告专用 · 官方 ZhihuAds 规则内联（域名层 + URL 层）· "
+        "desc": "知乎广告专用 · fmz200 规则内联（域名层 + URL 层）· "
                 "⚠️ 必须开 HTTPS 解密才生效",
-        "sources": ["zhihu-domain", "zhihu-url"],
+        "sources": ["zhihu-domain", "zhihu-url", "zhihu-user-agent", "zhihu-body",
+                    "zhihu-map-local", "zhihu-script"],
         # Qure 图标库里没有 zhihu 图标（实测 404），故用 AdBlack 与前三档的 Advertising 区分。
         "icon": "https://cdn.jsdelivr.net/gh/Koolson/Qure@master/IconSet/Color/AdBlack.png",
     },
@@ -336,18 +340,23 @@ def needs_whitelist(profile, used):
 def render(profile, sources, whitelist_rules, measured_at):
     now = datetime.now(CST).strftime("%Y-%m-%d %H:%M (UTC+8)")
     used = [sources[s] for s in profile["sources"]]
-    # 按目标段分组。三种段各有自己的语法，放错段 = 非法语法 = 静默失效：
+    # 按目标段分组。五种段各有自己的语法，放错段 = 非法语法 = 静默失效：
     #   section 缺省 "Rule"        → 普通规则 / 规则集引用 / URL-REGEX
     #   section == "URL Rewrite"   → `^正则 target` 形态（如 `^https?://... - reject`）
+    #   section == "Body Rewrite"  → `http-response 正则 替换式`
+    #   section == "Map Local"     → `^正则 data-type=text data="..." header="..."`
     #   section == "Script"        → `名字=type=...,pattern=...,script-path=...`
-    rule_srcs = [s for s in used if s.get("section", "Rule") == "Rule"]
-    rewrite_srcs = [s for s in used if s.get("section") == "URL Rewrite"]
-    script_srcs = [s for s in used if s.get("section") == "Script"]
+    section_srcs: dict[str, list] = {}
+    for src in used:
+        section_srcs.setdefault(src.get("section", "Rule"), []).append(src)
+    rule_srcs = section_srcs.get("Rule", [])
+    # 顺序与 fmz200 的模块 / 官方手册的段顺序一致：URL：先重写，再改正文，再本地映射，最后脚本。
+    SECTION_ORDER = ("URL Rewrite", "Body Rewrite", "Map Local", "Script")
     # 域名级黑名单一旦缺席，白名单就没有救的对象 → 不注入（避免两模块逐字重复）
     if not needs_whitelist(profile, used):
         whitelist_rules = []
     mitm_hosts = collect_mitm(used)
-    needs_mitm = bool(mitm_hosts) or bool(rewrite_srcs) or bool(script_srcs)
+    needs_mitm = bool(mitm_hosts) or any(section_srcs.get(sec) for sec in SECTION_ORDER)
     icon = profile.get("icon", ICON)
     # `{mitm}` 占位符 → 真实解密目标数。手写的数字迟早会和 [MITM] 对不上，
     # 而这个数字正是用户判断「这模块费不费电」的唯一依据，必须由脚本算。
@@ -386,17 +395,13 @@ def render(profile, sources, whitelist_rules, measured_at):
         out += render_source_block(src, n)
         n += 1
 
-    if rewrite_srcs:
-        out += ["", "[URL Rewrite]"]
-        for src in rewrite_srcs:
-            out += render_source_block(src, n)
-            n += 1
-
-    if script_srcs:
-        out += ["", "[Script]"]
-        for src in script_srcs:
-            out += render_source_block(src, n)
-            n += 1
+    for sec in SECTION_ORDER:
+        srcs = section_srcs.get(sec)
+        if srcs:
+            out += ["", f"[{sec}]"]
+            for src in srcs:
+                out += render_source_block(src, n)
+                n += 1
 
     if needs_mitm:
         out += [
