@@ -20,7 +20,8 @@ antidad-rewrite.module   URL 级 · 全部 App 内去广告 · 25 解密 · 不�
 > 两个方向都不许越界 —— 由 `scripts/audit_layers.py` 每次构建时强制断言（见第八节）。
 
 > **另附**：`dist/divert.conf` —— 一份**自建分流订阅**（派生自 johnshall 的 `lazy_group.conf`，
-> 修掉上游 4 条写错客户端方言的死规则）。它与反广告**无关**，只是同仓托管，见**第十二节**。
+> 早先修掉了上游 4 条写错客户端方言的死规则；2026-12 上游已改用 SynlenceRule，
+> 现在这份派生只剩 `[General]` 的 DNS 调优这一件事）。它与反广告**无关**，只是同仓托管，见**第十二节**。
 
 ---
 
@@ -397,7 +398,7 @@ B站上游 `biliad.module` 里还有这些，**本模块不收**，因为它们�
 └── .github/workflows/
     ├── build.yml                # 改 whitelist/sources/scripts 时重建 + 校验；另有每日定时（内联源要跟上游）
     ├── divert.yml               # 每日重建 dist/divert.conf（独立 workflow，见第十二节）
-    └── verify.yml               # 每天 09:00(UTC+8) 校验上游，异常开 issue
+    └── verify.yml               # 每天 09:00(UTC+8) 校验上游；异常开 issue、恢复自动关 issue
 ```
 
 ### `audit_layers.py` —— 把「分层」变成会失败的断言
@@ -478,7 +479,13 @@ python3 scripts/audit_layers.py           # 校验分层（域名级只管域名
 
 **Q：为什么不把规则集直接存进仓库，彻底不依赖上游？**
 
-A：代价大于收益。存进来约 7.7 MB（双源并集），Git 会随每日更新膨胀；而且上游本来就在每天更新，自己搬运反而更容易变旧。**当前方案唯一的依赖是上游规则集的 URL 不变**，而 blackmatrix7（8 年、规则集被大量配置引用）和 anti-AD 都极其稳定。`verify.py` 每天盯着，真出问题会开 issue。
+A：代价大于收益。存进来约 7.7 MB（双源并集），Git 会随每日更新膨胀；而且上游本来就在每天更新，自己搬运反而更容易变旧。**当前方案唯一的依赖是上游规则集的 URL 不变**，而 anti-AD 极其稳定。`verify.py` 每天盯着，真出问题会开 issue。
+
+> ⚠️ **blackmatrix7 已于 2026-10-16 公告停止维护，并于 2026-11-28 被作者归档（只读）**：
+> 公告里说的新仓库 `magical404/MagicRule` **2026-12-15 实测已 404 打不开**（原 issue #1747 也已删除）；
+> bm7 最后一次提交停在 2026-10-27。本项目 28.6 万条域名（整合版的绝对主体）来自它 ——
+> 冻结后不会立刻失效（拦已知域名，已收录的照样拦），但会逐渐拦不到新出现的广告域名，
+> URL 级重写的上游接口改动更是完全跟不到。换源方案见 Obsidian 笔记「小火箭反广告配置」第七节。
 
 如果以后确实需要完全自主，可以加一条 workflow 把上游合并后推到 `dist` 分支，把模块指向自己的 `dist` —— 现有的 `build.py` 数据结构已经为此留好了位置。
 
@@ -570,6 +577,34 @@ A：实测 `raw.githubusercontent.com` 在本机**间歇性不通**（同一次�
 
     **治疗**：`curl https://purge.jsdelivr.net/gh/<owner>/<repo>@main/<path>` 拿 `"status": "finished"` 即算刷新成功（purge 后实测立即生效）。`divert.yml` / `build.yml` 已各加一步，排在 `git push` **之后**执行。`@<sha>` 形态不受缓存影响，可作应急。
 26. **光看日志不能判断「配置有没有真的换掉」，要看 DNS 上游指纹**。`dns-server` 是在配置里改的，日志里不会复述这行配置本身，但每一轮 DNS 查询都会把**实际用的上游**打出来。2026-09-29 就是靠这个抓到的：日志里出现 4 个上游（`doh.pub` / `dns.alidns.com` / `223.5.5.5` / `119.29.29.29`）并行发送，而最新配置只写了 2 个 —— 说明手机上跑的仍是旧版。同类指纹还有：`dns over quic … #h3` 是否出现（出现 = `#no-h3` 没生效）、`route manager skip load rule file`（出现 = 本次没有重新编译配置）。
+27. **⭐ 2026-12-15：上游 johnshall 换规则源（SynlenceRule），把 `build-divert` 卡红了 13 天**。
+    2026-12-01 起 `lazy_group.conf` 的 34 条 `RULE-SET` 全改成
+    `SynlenceLab/SynlenceRule@main/Rules/Shadowrocket/...` —— 小火箭原生 .list，
+    **单文件就含全部规则类型，不再拆 `_Domain.list`**，Quantumult X 路径归零。
+    旧脚本里有一条断言是「`changes` 为空 → 上游已无 Quantumult X 引用 → 失败」，
+    于是 2026-12-02 ~ 12-14 每天 build-divert 都是红的（Actions 里 `build-divert` 连续 13 个 failure）；
+    与此同时 `dist/divert.conf` 停在 10-15 的旧版，还在引已归档的 bm7 链接。
+    处理：这条断言改为**只提示、不判失败**；新增「输出里至少要有 RULE-SET / DOMAIN-SET」兜底；
+    `make_header` 无改写时不再写「修掉 4 条 QX 引用」的旧文案。
+    **教训**：把「上游长什么样」写成硬断言，上游一改就是自己把自己锁死；
+    断言应该盯「配置本身对不对」（有规则、无凭据、DNS 已调优），而不是盯上游某天恰好长成什么。
+28. **verify 的 403 重试是背靠背的 —— 等于没重试**。`verify.py` 原来 `fetch()` 一次就抛，
+    `check_script_urls()` 里「重试 3 次」循环里没有 `sleep`，三次请求同一瞬间打完，
+    CDN 抖 2 秒就三次全落空。11-04 / 11-07 / 11-11 / 11-14 / 11-21 / 12-01 / 12-14 的
+    verify-sources 失败几乎全是 jsDelivr 瞬时 `403`（每次挂的源不一样，下次再跑就自愈），
+    同期 build-modules 一直绿。修复：所有源统一走 `fetch()`，3 次尝试 + 5s/15s 退避，
+    `404/410` 立即判死（真删了，不拖 20 秒）。**2026-11-15 就在旧工作区改好了但忘了 commit+push**，
+    12-15 接管时才把它补推上去 —— 改完不推等于没改。
+    verify.yml 也补了「恢复时自动关 issue」：校验通过（`steps.verify.outcome == 'success'`）
+    就找标题为「上游规则源校验异常」的 open issue，评论并关闭；否则 issue #1 从 10-20 起一直挂着，
+    中间自愈好几次也没人关，变成「每次抖动都往里追加一条、内容彼此无关」的垃圾桶。
+29. **blackmatrix7 不只是「公告年底停更」，2026-11-28 就已经被归档（只读）**，
+    公告里的新仓库 `magical404/MagicRule` 2026-12-15 实测 **404 不存在**（原 issue #1747 也已删）。
+    bm7 最后提交停在 2026-10-27。本项目 28.6 万条域名（整合版绝对主体）来自它，冻结后已收录的照拦，
+    但新出现的广告域名不会再进。`mingforge/ios-rules`（基于 bm7 重建、每日自动更新，
+    Advertising 两个文件与 bm7 当前字节一致）和 `peiyingyao/Rule-for-OCD`（bm7 活跃 fork）
+    是候选继任源 —— 换之前必须核对其内容差异并跑 `verify.py --update-baseline` 重定基线。
+    ⚠️ **当前尚未换源**（`sources.json` 仍指向 bm7）；换源属高危改动，等确认后再做。
 
 ---
 
@@ -608,6 +643,20 @@ A：实测 `raw.githubusercontent.com` 在本机**间歇性不通**（同一次�
 
 ### 为什么会有这个文件
 
+> 📌 **2026-12-15 现状：上游 2026-12-01 起已换成 SynlenceRule 规则集**。
+> 34 条 `RULE-SET` 全部指 `SynlenceLab/SynlenceRule@main/Rules/Shadowrocket/...`，是
+> **小火箭原生 .list、单文件含全部规则类型**（不再拆 `_Domain.list`），Quantumult X 引用归零。
+> 下面是「当初为什么派生它」的历史原因，保留备查；**现在这份派生物只剩一件事要做：
+> `[General]` 的 DNS 调优**。
+>
+> 换源当天还顺手修了两件被它带出来的事：
+> 1. **build-divert 从 2026-12-02 起连续失败 13 天** —— 旧脚本有一条断言
+>    「上游已无 Quantumult X 引用 → 判定派生物无意义 → 退出码 1」。上游一换源它就天天红，
+>    `dist/divert.conf` 因此一直停在 2026-10-15 的旧版（还是 bm7 的老链接，而 bm7 已归档）。
+>    现在「无 QX 引用」只打提示、不判失败；改为断言「输出里至少要有 RULE-SET / DOMAIN-SET」防空壳。
+> 2. 新版上游确实还留着 `GEOIP,CN,DIRECT` + `FINAL,PROXY`，DNS 上游仍是原来的 4 个，
+>    所以 DNS 调优照旧套用（`dns-server` 一行整行比对通过）。
+
 上游 `Johnshall/Shadowrocket-ADBlock-Rules-Forever` 的 `lazy_group.conf` 里有 **4 条写错客户端方言的 `RULE-SET`**：
 
 ```
@@ -639,9 +688,9 @@ https://cdn.jsdelivr.net/gh/ace1892/shadowrocket-antidad@main/dist/divert.conf
 小火箭 →「配置」→ `➕` → 粘贴 → 下载 → 首页「全局路由」设为「配置」。
 **换过来之后要把原来那份 `lazy_group.conf` 停用**，否则两份配置会打架。
 
-### 改了两处
+### 改了两处（「一」只在旧版上游触发；「二」仍在生效）
 
-**一、4 条写错客户端方言的 `RULE-SET`**
+**一、4 条写错客户端方言的 `RULE-SET`**（历史，2026-12-01 起上游已无此问题）
 
 | 上游那条 | 改成 | 生效条数 | 效果 |
 |---|---|---|---|
@@ -698,16 +747,21 @@ dns-server = https://doh.pub/dns-query#no-h3,223.5.5.5
 | `TUNE_DNS = True` | 是否做 `[General]` 的 DNS 调优。改成 `False` 则完全不动 `[General]`，`dns-server` 保持上游原值 |
 | `DNS_SERVER_OVERRIDE` | 本档写进去的 `dns-server`。**每个 `https://` 项都必须带 `#no-h3`** —— 用 `UPSTREAM_DNS_BASELINE` 记录上游原值，上游一旦改动会告警而不是静默覆盖 |
 
-### 自检（6 组断言，任一不过即非零退出、不提交）
+### 自检（7 组断言，任一不过即非零退出、不提交）
 
 1. 生效行里 Quantumult X 引用必须为 0；
 2. `[General]` / `[Proxy Group]` / `[Rule]` 三段必须在；
 3. **`[Proxy]` 段必须为空** —— 本仓库是公开的，上游哪天把节点信息塞进来必须拦住；
 4. 生效行不得出现节点协议 scheme 或 `password=` / `uuid=` 等凭据字段
    （**只看生效行**：上游 `[Proxy]` 段的文档注释里满是 `password=密码` 这类格式说明，把注释算进去会全线误报）；
-5. 被改写的 `X.list` 必须可达；`X_Domain.list` 的存在性必须与期望表一致；
-6. `dns-server` 必须**整行等于** `DNS_SERVER_OVERRIDE`，且该常量的每个 DoH 项都带 `#no-h3`
+5. 被改写的 `X.list` 必须可达；`X_Domain.list` 的存在性必须与期望表一致（**有改写时才查**）；
+6. 输出里至少要有 RULE-SET / DOMAIN-SET 引用 —— 2026-12-15 新增的兜底断言
+   （删掉旧断言「无 QX 引用即失败」后，防止上游给出空壳配置还放行）；
+7. `dns-server` 必须**整行等于** `DNS_SERVER_OVERRIDE`，且该常量的每个 DoH 项都带 `#no-h3`
    （整行比对拦不到「改常量时忘了加 `#no-h3`」，所以常量本身要单独自检）。
+
+> 2026-12-15 之前「上游已无 Quantumult X 引用」被当成失败条件；上游 2026-12-01 换用
+> SynlenceRule 后引用归零是**正常结果**，这条断言把 build-divert 卡红了 13 天。现已改为提示。
 
 本地跑：
 

@@ -3,7 +3,8 @@
 生成 dist/divert.conf —— 自建分流订阅（派生自 johnshall 的 lazy_group.conf）
 
 ── 为什么需要这个文件 ────────────────────────────────────────────────
-上游 lazy_group.conf 里有 4 条 RULE-SET 引用写的是 **Quantumult X 目录**：
+**历史原因**：上游 lazy_group.conf 曾有 4 条 RULE-SET 引用写的是
+**Quantumult X 目录**（`rule/QuantumultX/...`）：
 
     line 321  rule/QuantumultX/Apple/Apple.list    → 苹果服务
     line 326  rule/QuantumultX/WeChat/WeChat.list  → DIRECT
@@ -13,7 +14,12 @@
 那 4 个文件里写的是 QX 方言（HOST-SUFFIX / HOST-KEYWORD / HOST-WILDCARD /
 IP6-CIDR），**小火箭不识别** → 规则一条都不生效，而且**不报错、无任何可见症状**。
 
-判断「漏改」而非「设计」的指纹（三条互相印证）：
+**2026-12-01 起上游已改用 SynlenceRule 规则集**：全部是 Shadowrocket 原生
+.list（一个文件内含全部规则类型），Quantumult X 引用归零。因此「改写 QX
+路径」这条逻辑现在没有对象 —— 保留它是为了上游哪天又写出 QX 路径时仍能自动修掉。
+这份派生物现在存在的理由只剩一个：**[General] 的 DNS 调优**（见下）。
+
+判断旧版上游是「漏改」而非「设计」的指纹（三条互相印证）：
   · 同一文件里 35 条 `rule/Shadowrocket/...` 对 4 条 `rule/QuantumultX/...`
   · 该文件自己的注释（第 234/235 行）示范的就是 `rule/Shadowrocket/...` 路径
   · 上游 issue Johnshall#206「为什么个别分流规则是QuantumultX？」维护者答「的确是这样的」
@@ -23,21 +29,26 @@ IP6-CIDR），**小火箭不识别** → 规则一条都不生效，而且**不�
 
 ── 做的三件事 ────────────────────────────────────────────────────────
 1. [改] `rule/QuantumultX/<组>/<名>.list` → `rule/Shadowrocket/<组>/<名>.list`
-   并补上 `DOMAIN-SET` 引用。**这一步不能省**：小火箭版规则集是「拆开」的，
-   `*.list` 只剩非域名部分（UA / IP-CIDR / DOMAIN-KEYWORD），域名全在
-   `*_Domain.list` 里。只换路径会丢掉几千条域名且不报错。
-2. [删] `Global` 那条：它与文件末尾的 `FINAL,PROXY` 近似等价，补回去只多下
-   ~556 KB、多解析约 3.5 万条（`Global.list` 6.2 KB / 201 条 +
-   `Global_Domain.list` 550 KB / 34,903 条）。开关见 KEEP_GLOBAL。
-3. 头部插入生成说明 + 修正明细。
+   并补上 `DOMAIN-SET` 引用。**旧版上游才需要这一步**：那时小火箭版规则集是
+   「拆开」的，`*.list` 只剩非域名部分，域名全在 `*_Domain.list` 里，只换路径
+   会丢掉几千条域名且不报错。2026-12-01 换 SynlenceRule 后不再拆，无对象。
+2. [删] `Global` 那条（同样只在旧版 QX 路径下触发）：与文件末尾的 `FINAL,PROXY`
+   近似等价。开关见 KEEP_GLOBAL。
+3. [改] `[General]` 的 `dns-server`：4 个上游 → 2 个 + DoH 的 `#no-h3`。
+   头部插入生成说明 + 修正明细。
 
 ── 断言（任一不过即退出非零，CI 拦住） ────────────────────────────────
   A. 输出里 `rule/QuantumultX` 必须为 0
   B. [General] / [Proxy Group] / [Rule] 三段必须在；[Proxy] 段必须为空
   C. 公开仓库红线：全文不得出现节点协议 scheme 或凭据字段
   D. 被改写的 `X.list` 必须可达；`X_Domain.list` 的存在性与期望表比对，
-     上游结构变了就报错，而不是静默少补一条
-  E. 实际改写条数记入输出，供人复核
+     上游结构变了就报错，而不是静默少补一条（有改动时才做）
+  E. 输出里必须有 RULE-SET / DOMAIN-SET 引用（不能是空壳配置）
+  F. dns-server 整行必须等于 DNS_SERVER_OVERRIDE，且 DoH 项带 #no-h3
+
+⚠️ 2026-12-02 起 build-divert 连续失败 13 天，根因是断言
+「上游已无 Quantumult X 引用 → 失败」：上游换 SynlenceRule 后引用归零是
+正常结果。2026-12-15 起改为只提示、不判失败（见 README 第十二节）。
 
 用法：
   python3 scripts/build_divert.py            # 写入 dist/divert.conf
@@ -340,13 +351,31 @@ def tune_general(lines):
 
 
 def make_header(ts: str, changes, dns_note=None) -> str:
-    detail = "\n".join(f"#     {g:8s} → {p:8s} {r}" for g, n, p, r in changes) \
-             or "#     （上游已无 Quantumult X 引用）"
+    if changes:
+        detail = "\n".join(f"#     {g:8s} → {p:8s} {r}" for g, n, p, r in changes)
+        qx_block = f"""#
+# 第一件事 —— 修掉上游 4 条「写错客户端方言」的 RULE-SET 引用：
+#   上游那 4 条指向 Quantumult X 的目录（该仓库按客户端分目录），里面写的是
+#   Quantumult X 方言（HOST-SUFFIX / HOST-KEYWORD / HOST-WILDCARD / IP6-CIDR），
+#   小火箭不识别 → 规则一条都不生效，而且**不报错、无可见症状**。
+#   （该文件自己的注释第 234/235 行示范的就是小火箭目录的路径，属漏改。）
+#
+#   修正明细：
+{detail}
+"""
+    else:
+        qx_block = """#
+# 本次没有改写任何 RULE-SET 引用：上游自 2026-12-01 起改用 SynlenceRule 规则集，
+# 全是小火箭原生 .list（单文件含全部规则类型），已无 Quantumult X 路径。
+# 「改写 QX 路径」这段逻辑保留着 —— 上游哪天再写出 QX 路径时仍会自动修掉。
+# （小火箭旧版规则集是拆开的：*.list 只有非域名部分，域名全在 *_Domain.list；
+#  换 SynlenceRule 后不再拆，因此旧版的 RULE-SET + DOMAIN-SET 补全也不再触发。）
+"""
 
     dns_block = ""
     if dns_note:
         dns_block = f"""#
-# 第二件事 —— [General] 段里的 DNS 调优：
+# [General] 段里的 DNS 调优：
 #   {dns_note}
 #   依据：手册 §通用参数 ——「dns-server 支持同时添加多个地址，Shadowrocket 采用
 #         并行查询的方式进行解析请求，最先返回的结果将被采用」；同段「有些
@@ -359,28 +388,14 @@ def make_header(ts: str, changes, dns_note=None) -> str:
 #   上游原值保留在 [General] 段里的注释行，便于回溯。
 """
 
-    n_things = "两" if dns_note else "一"
     return f"""# ==========================================================================
 # 自建分流订阅 · 派生自 johnshall 的 lazy_group.conf
 # 本文件由 scripts/build_divert.py {TS_MARKER} {ts} (UTC+8)
 # 不要直接改这里 —— 改 scripts/build_divert.py 然后重新构建。
 # 上游：{UPSTREAM_LABEL}
 #
-# 本档做{n_things}件事，都针对「上游配置自身的缺陷」，不掺任何个人分流策略。
-#
-# 第一件事 —— 修掉上游 4 条「写错客户端方言」的 RULE-SET 引用：
-#   上游那 4 条指向 Quantumult X 的目录（该仓库按客户端分目录），里面写的是
-#   Quantumult X 方言（HOST-SUFFIX / HOST-KEYWORD / HOST-WILDCARD / IP6-CIDR），
-#   小火箭不识别 → 规则一条都不生效，而且**不报错、无可见症状**。
-#   （该文件自己的注释第 234/235 行示范的就是小火箭目录的路径，属漏改。）
-#
-#   修正明细：
-{detail}
-{dns_block}#
-# ⚠️ 小火箭版规则集是「拆开」的：*.list 只剩非域名部分（UA / IP-CIDR /
-#    DOMAIN-KEYWORD），域名全在 *_Domain.list，必须 RULE-SET + DOMAIN-SET
-#    两条一起用。只换路径会丢掉几千条域名，同样不报错。
-#
+# 本档只做「针对上游配置自身缺陷」的修正，不掺任何个人分流策略。
+{qx_block}{dns_block}#
 # 反广告不在本文件 —— 见仓库 modules/antidad-*.module。
 # 仓库：https://github.com/{REPO}
 # ==========================================================================
@@ -432,8 +447,17 @@ def check_output(text: str, changes) -> list:
                 problems.append(f"生效行命中凭据/协议特征「{hit.group(0)}」：{l[:60]}")
                 break
 
+    # 2026-12-01 上游换用 SynlenceRule 后，QX 引用归零是**正常结果**，不应判失败。
+    # 以前这里是 `if not changes: problems.append(...)` —— 上游一换源，build-divert
+    # 就从 2026-12-02 起每天失败（连续 13 天），而 dist/ 里其实一直停在 10-15 的旧版。
+    # 现在「无 QX 引用」只打提示，不拦；改由下面的「规则集不能为空」兜底。
     if not changes:
-        problems.append("上游已无 Quantumult X 引用 —— 本派生物可能已无存在意义，请人工确认")
+        print("提示：上游已无 Quantumult X 引用 —— 无需改写路径（正常，2026-12 起 SynlenceRule 源）。")
+
+    # 兜底：一份没有任何规则集引用的配置是坏配置，必须拦住。
+    n_rulesets = sum(1 for l in active if l.startswith(("RULE-SET,", "DOMAIN-SET,")))
+    if n_rulesets == 0:
+        problems.append("输出里没有任何 RULE-SET / DOMAIN-SET 引用 —— 配置是空壳，拒绝发布")
 
     # DNS 调优必须精确落地（不只是「有 dns-server 行」）
     if TUNE_DNS:

@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import sys
+import time
 import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -30,17 +31,51 @@ CST = timezone(timedelta(hours=8))
 DRIFT_RATIO = 0.15
 # 字节数缩水超过这个比例视为异常（上游被清空 / 换格式）
 SHRINK_RATIO = 0.30
-TIMEOUT = 45
+TIMEOUT = 30
+
+# 重试策略。远端全在 jsDelivr 上，实测会偶发 403 / 连接重置，同一个 URL
+# 隔几秒再取就恢复。2026-10-20 ~ 2026-11-14 的五次 CI 失败全是这种瞬时抖动：
+# 每次挂的源都不同，下一次运行自愈，而且同时段 build-modules 33/33 全成功
+# （说明上游文件本身好好的）。没有退避的重试等于没重试 —— 三次请求在同一瞬间
+# 打完，CDN 抖 2 秒就三次全落空。
+RETRIES = 3
+BACKOFF = (5, 15)          # 第 2 次尝试前等 5s，第 3 次前等 15s
+# 这两个是「文件真的没了」（上游删了规则集 / 改了路径），重试只会把一条明确
+# 结论延迟 20 秒，故立即判死。
+NON_RETRYABLE = (404, 410)
 
 
 def fetch(url: str):
-    req = urllib.request.Request(url, headers={
-        "User-Agent": "shadowrocket-antidad-verify/1.0",
-        "Cache-Control": "no-cache",
-    })
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-        raw = resp.read()
-        return resp.status, raw
+    """拉一个 URL。瞬时故障（403 / 5xx / 连接异常）按 BACKOFF 退避重试。
+
+    404 / 410 立即抛出 —— 那是「上游真删了」，不是抖动。
+
+    注意：本函数**不重试** HTTP 200 但内容为空的情况，那是 verify.py 上层
+    的条数判据该管的事，不该在传输层把「空文件」当成「取不到」。
+    """
+    last = None
+    for attempt in range(RETRIES):
+        if attempt:
+            wait = BACKOFF[min(attempt - 1, len(BACKOFF) - 1)]
+            print(f"    · 重试 {attempt + 1}/{RETRIES}（{wait}s 后）：{url}", file=sys.stderr)
+            time.sleep(wait)
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "shadowrocket-antidad-verify/1.0",
+            # 加 Cache-Control 是为了绕开中间缓存拿到回源内容；副作用是 jsDelivr
+            # 可能更保守地限流，重试因此更有必要。
+            "Cache-Control": "no-cache",
+        })
+        try:
+            with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
+                raw = resp.read()
+                return resp.status, raw
+        except urllib.error.HTTPError as exc:
+            if exc.code in NON_RETRYABLE:
+                raise
+            last = exc
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            last = exc
+    raise last
 
 
 def count_entries(kind: str, raw: bytes) -> int:
@@ -66,24 +101,23 @@ def n_inline(rules) -> int:
 
 
 def check_script_urls(urls):
-    """逐个探测 script-path 目标。抖动重试 2 次，全失败才判死。
+    """逐个探测 script-path 目标。
+
+    重试与退避统一由 fetch() 负责 —— 原先这里是「连打三次、中间不睡」，
+    和 fetch() 各管一套策略，等于两处都不够用。现在只有一个策略来源。
 
     远端 JS 是「静默死亡」的另一个入口 —— 规则在、模块在，脚本却拉不到，
     App 广告照旧。脚本没法内联（体积大），只能靠这里盯着。
     """
     bad = []
     for u in urls:
-        last = None
-        for _ in range(3):
-            try:
-                status, _raw = fetch(u)
-                last = status
-                if status == 200:
-                    break
-            except (urllib.error.URLError, TimeoutError, OSError) as exc:
-                last = exc
-        if last != 200:
-            bad.append(f"{u} ← {last}")
+        try:
+            status, _raw = fetch(u)
+        except (urllib.error.URLError, TimeoutError, OSError) as exc:
+            bad.append(f"{u} ← {exc}")
+            continue
+        if status != 200:
+            bad.append(f"{u} ← HTTP {status}")
     return bad
 
 

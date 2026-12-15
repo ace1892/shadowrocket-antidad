@@ -84,3 +84,29 @@ jobs:
         run: |
           echo "::error::上游校验发现异常，详见 STATUS.md 与 open issue"
           exit 1
+
+      - name: 恢复时关闭 issue
+        # 与上一步互斥：只有校验通过才走这里。
+        #
+        # 为什么必须有这一步：issue #1 从 2026-10-20 开出来之后，中途自愈了
+        # 4 次（11-04 / 11-07 / 11-11 / 11-14 各自挂的是**不同**的源，都是
+        # jsDelivr 瞬时 403），但从来没有任何动作把它关掉。结果是它一路开着，
+        # 变成「每次抖动都往里追加一条、内容彼此无关」的垃圾桶 —— 看的人
+        # 无法判断当前到底有没有问题。
+        #
+        # 判「恢复」用 steps.verify.outcome，跟开 issue 用的是同一个信号，
+        # 保证不会出现「开了不关」或「关了其实还没好」的错位。
+        if: steps.verify.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TITLE="上游规则源校验异常"
+          EXISTING="$(gh issue list --state open --limit 100 --json number,title \
+            --jq ".[] | select(.title == \"$TITLE\") | .number" | head -1)"
+          if [ -z "$EXISTING" ]; then
+            echo "没有开着的异常 issue，无需处理"
+            exit 0
+          fi
+          gh issue comment "$EXISTING" --body "✅ 本次校验已通过，自动关闭。历史抖动记录见上。" || true
+          gh issue close "$EXISTING"
+          echo "已关闭 issue #$EXISTING"
