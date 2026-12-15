@@ -1,16 +1,16 @@
 # 上游校验状态
 
-最近一次运行：2026-12-15 03:59 UTC
+最近一次运行：2026-12-15 04:44 UTC
 
 ```
-上游规则源校验 · 2026-12-15 11:59 (UTC+8)
+上游规则源校验 · 2026-12-15 12:44 (UTC+8)
 
 状态           条数         字节  名称
 OK      101,921  2,052,168  anti-AD 主列表
-OK      290,392  5,906,886  blackmatrix7 Advertising（域名集）
-OK          781     26,853  blackmatrix7 Advertising（关键词 + IP + 正则）
-OK       37,692    595,771  blackmatrix7 AdvertisingLite（域名集）
-OK          376     12,869  blackmatrix7 AdvertisingLite（关键词 + IP）
+OK      280,381  6,173,926  217heidai 广告合并域名集（Surge/DOMAIN-SET 纯域名）
+OK      226,314  4,984,584  Cats-Team AdRules（Surge 纯域名集）
+OK      226,750  7,943,046  Cats-Team AdRules（剔除 DOMAIN-SUFFIX 后的关键词 + 通配符）
+OK        6,185    129,567  217heidai AdBlock Lite（国内域名，纯域名集）
 OK          205      8,254  LOWERTOP AntiAD（严格档专用）
 OK           13      1,281  知乎广告 · 域名/IP 层（官方 ZhihuAds，内联）
 OK           13      1,281  知乎广告 · URL 层（官方 ZhihuAds，内联）
