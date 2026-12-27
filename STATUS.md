@@ -1,16 +1,16 @@
 # 上游校验状态
 
-最近一次运行：2026-12-26 06:52 UTC
+最近一次运行：2026-12-27 06:44 UTC
 
 ```
-上游规则源校验 · 2026-12-26 14:52 (UTC+8)
+上游规则源校验 · 2026-12-27 14:44 (UTC+8)
 
 状态           条数         字节  名称
 OK      105,430  2,121,959  anti-AD 主列表
-OK      284,240  6,269,209  217heidai 广告合并域名集（Surge/DOMAIN-SET 纯域名）
-OK      230,147  5,062,655  Cats-Team AdRules（Surge 纯域名集）
-OK      230,680  8,074,169  Cats-Team AdRules（剔除 DOMAIN-SUFFIX 后的关键词 + 通配符）
-OK        6,247    130,963  217heidai AdBlock Lite（国内域名，纯域名集）
+OK      283,946  6,260,410  217heidai 广告合并域名集（Surge/DOMAIN-SET 纯域名）
+OK      230,521  5,070,265  Cats-Team AdRules（Surge 纯域名集）
+OK      231,072  8,087,307  Cats-Team AdRules（剔除 DOMAIN-SUFFIX 后的关键词 + 通配符）
+OK        6,232    130,496  217heidai AdBlock Lite（国内域名，纯域名集）
 OK          205      8,254  LOWERTOP AntiAD（严格档专用）
 OK            9          —  知乎广告 · 域名/IP 层（fmz200 内联）（内联，仅本地校验）
 OK            9          —  知乎广告 · URL 重写（fmz200 内联）（内联，仅本地校验）
