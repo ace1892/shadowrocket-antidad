@@ -1,16 +1,16 @@
 # 上游校验状态
 
-最近一次运行：2026-12-27 06:44 UTC
+最近一次运行：2026-12-28 07:35 UTC
 
 ```
-上游规则源校验 · 2026-12-27 14:44 (UTC+8)
+上游规则源校验 · 2026-12-28 15:35 (UTC+8)
 
 状态           条数         字节  名称
 OK      105,430  2,121,959  anti-AD 主列表
-OK      283,946  6,260,410  217heidai 广告合并域名集（Surge/DOMAIN-SET 纯域名）
-OK      230,521  5,070,265  Cats-Team AdRules（Surge 纯域名集）
-OK      231,072  8,087,307  Cats-Team AdRules（剔除 DOMAIN-SUFFIX 后的关键词 + 通配符）
-OK        6,232    130,496  217heidai AdBlock Lite（国内域名，纯域名集）
+OK      281,105  6,211,255  217heidai 广告合并域名集（Surge/DOMAIN-SET 纯域名）
+OK      230,933  5,078,638  Cats-Team AdRules（Surge 纯域名集）
+OK      231,370  8,097,187  Cats-Team AdRules（剔除 DOMAIN-SUFFIX 后的关键词 + 通配符）
+OK        6,238    130,581  217heidai AdBlock Lite（国内域名，纯域名集）
 OK          205      8,254  LOWERTOP AntiAD（严格档专用）
 OK            9          —  知乎广告 · 域名/IP 层（fmz200 内联）（内联，仅本地校验）
 OK            9          —  知乎广告 · URL 重写（fmz200 内联）（内联，仅本地校验）
@@ -22,7 +22,7 @@ OK            9          —  App 开屏广告（常用 App，内联）（内联
 OK           10          —  哔哩哔哩 去广告 · URL 重写（内联）（内联，仅本地校验）
 OK            9          —  哔哩哔哩 去广告 · 脚本（内联）（内联，仅本地校验）
 OK            1          —  微信公众号去广告 · 脚本（内联）（内联，仅本地校验）
-OK        3,288    448,983  知乎上游监控（fmz200 blockAds.srmodule，不进模块）
+OK        3,288    449,067  知乎上游监控（fmz200 blockAds.srmodule，不进模块）
 
 全部正常。
 ```
