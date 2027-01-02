@@ -1,16 +1,16 @@
 # 上游校验状态
 
-最近一次运行：2027-01-01 07:46 UTC
+最近一次运行：2027-01-02 07:22 UTC
 
 ```
-上游规则源校验 · 2027-01-01 15:46 (UTC+8)
+上游规则源校验 · 2027-01-02 15:22 (UTC+8)
 
 状态           条数         字节  名称
-OK      108,650  2,181,631  anti-AD 主列表
-DRIFT   216,774  4,784,171  217heidai 广告合并域名集（Surge/DOMAIN-SET 纯域名）
-OK      234,035  5,151,222  Cats-Team AdRules（Surge 纯域名集）
-OK      234,472  8,210,088  Cats-Team AdRules（剔除 DOMAIN-SUFFIX 后的关键词 + 通配符）
-DRIFT     3,571     69,121  217heidai AdBlock Lite（国内域名，纯域名集）
+OK      108,948  2,187,457  anti-AD 主列表
+OK      286,379  6,341,676  217heidai 广告合并域名集（Surge/DOMAIN-SET 纯域名）
+OK      234,512  5,160,847  Cats-Team AdRules（Surge 纯域名集）
+OK      234,856  8,222,822  Cats-Team AdRules（剔除 DOMAIN-SUFFIX 后的关键词 + 通配符）
+DRIFT     3,819     73,607  217heidai AdBlock Lite（国内域名，纯域名集）
 OK          205      8,254  LOWERTOP AntiAD（严格档专用）
 OK            9          —  知乎广告 · 域名/IP 层（fmz200 内联）（内联，仅本地校验）
 OK            9          —  知乎广告 · URL 重写（fmz200 内联）（内联，仅本地校验）
@@ -25,8 +25,7 @@ OK            1          —  微信公众号去广告 · 脚本（内联）（�
 OK        3,288    449,067  知乎上游监控（fmz200 blockAds.srmodule，不进模块）
 
 发现异常：
-  · ad-domain: 条数 280,381 → 216,774（降幅 23%，超过 15% 阈值）
-  · ad-lite-domain: 条数 6,185 → 3,571（降幅 42%，超过 15% 阈值）
+  · ad-lite-domain: 条数 6,185 → 3,819（降幅 38%，超过 15% 阈值）
 ```
 
 > 本文件由 verify-sources workflow 自动生成，不要手动编辑。
